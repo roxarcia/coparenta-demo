@@ -1,50 +1,58 @@
 /**
- * CoParenta (CobraTEK) — Controlador: useVaultStorage
- * Controla la Bóveda Cifrada Zero-Knowledge (Módulo 2):
- *  - Desbloqueo con Clave Maestra (`CobraTek2026*`) + código MFA de 6 dígitos
- *  - Autolock de 30 minutos + bloqueo manual inmediato
- *  - Navegación de bóvedas (`CoParenta_Familia`, `CoParenta_Patrimonio`) y subcarpetas
- *  - Carga, sincronización desde Módulo 1, renombrado con Protocolo CobraTEK (`AAAA-MM_...`)
- *  - Colaboradores internos (`Viewer` / `Editor`) y descarga del Activity Log
+ * CoParenta by CobraTEK — Controlador: useVaultStorage
+ * Controla las bóvedas dinámicas (`CoParenta_Familia`, `CoParenta_Patrimonio` y bóvedas
+ * creadas por el usuario), desbloqueo Zero-Knowledge (`CobraTek2026*` + MFA 6 dígitos),
+ * Autolock (30 min), firma directa de documentos pendientes, renombrado con Protocolo
+ * CobraTEK (`AAAA-MM_...`) y exportación de Activity Log.
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { INITIAL_COLLABORATORS, VAULT_STRUCTURE } from '../models/pilotData';
+import { INITIAL_COLLABORATORS } from '../models/pilotData';
 import {
   ActivityLogEntry,
   Collaborator,
   DocumentItem,
+  LegalTemplateType,
   SecurityMetadata,
-  VaultName,
+  SignaturePayload,
+  VaultItem,
 } from '../models/types';
 import {
+  createVault,
   createVaultDocument,
   fetchVaultDocuments,
+  fetchVaults,
   renameVaultDocument,
+  updateVaultDocument,
 } from '../services/vaultApiService';
-import { computeSha256, validateCobraTekFileName } from '../utils/documentExport';
+import {
+  buildSignatureStampHtml,
+  computeSha256,
+  validateCobraTekFileName,
+} from '../utils/documentExport';
 
 export const DEMO_MASTER_KEY = 'CobraTek2026*';
-const AUTOLOCK_SECONDS = 30 * 60; // 30 minutos
+const AUTOLOCK_SECONDS = 30 * 60;
 
 export function useVaultStorage(activeActorName: string) {
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [unlockError, setUnlockError] = useState<string | null>(null);
   const [autolockRemaining, setAutolockRemaining] = useState(AUTOLOCK_SECONDS);
 
+  const [vaults, setVaults] = useState<VaultItem[]>([]);
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [isLoadingDocs, setIsLoadingDocs] = useState(false);
   const [dataSource, setDataSource] = useState<'supabase' | 'localStorage'>('localStorage');
   const [lastSecurityMeta, setLastSecurityMeta] = useState<SecurityMetadata | null>(null);
 
-  const [selectedVault, setSelectedVault] = useState<VaultName>('CoParenta_Familia');
+  const [selectedVault, setSelectedVault] = useState<string>('CoParenta_Familia');
   const [selectedFolder, setSelectedFolder] = useState<string>('Acuerdos_y_Adendas');
 
   const [collaborators, setCollaborators] = useState<Collaborator[]>(INITIAL_COLLABORATORS);
   const [activityLog, setActivityLog] = useState<ActivityLogEntry[]>([
     {
       id: 'log-init-1',
-      timestamp: new Date(Date.now() - 3600000).toISOString(),
+      timestamp: new Date(Date.now() - 1800000).toISOString(),
       actor: 'Sistema CoParenta',
       action: 'INIT_VAULT_ENCRYPTION',
       resource: 'CoParenta_Familia & CoParenta_Patrimonio',
@@ -71,25 +79,41 @@ export function useVaultStorage(activeActorName: string) {
     [activeActorName]
   );
 
-  const loadDocuments = useCallback(async () => {
+  const loadVaultData = useCallback(async () => {
     setIsLoadingDocs(true);
     try {
-      const response = await fetchVaultDocuments();
-      setDataSource(response.source);
-      setLastSecurityMeta(response.securityMeta);
-      if (response.ok && response.data) {
-        setDocuments(response.data);
+      const [vaultsRes, docsRes] = await Promise.all([
+        fetchVaults(),
+        fetchVaultDocuments(),
+      ]);
+
+      setDataSource(docsRes.source);
+      setLastSecurityMeta(docsRes.securityMeta);
+
+      if (vaultsRes.ok && vaultsRes.data) {
+        setVaults(vaultsRes.data);
+        if (
+          vaultsRes.data.length > 0 &&
+          !vaultsRes.data.some((v) => v.name === selectedVault)
+        ) {
+          setSelectedVault(vaultsRes.data[0].name);
+          setSelectedFolder(vaultsRes.data[0].folders[0] || 'General');
+        }
+      }
+
+      if (docsRes.ok && docsRes.data) {
+        setDocuments(docsRes.data);
       }
     } finally {
       setIsLoadingDocs(false);
     }
-  }, []);
+  }, [selectedVault]);
 
   useEffect(() => {
-    loadDocuments();
-  }, [loadDocuments]);
+    loadVaultData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  // Contador regresivo de Autolock (30 min) cuando la bóveda está desbloqueada
   useEffect(() => {
     if (!isUnlocked) return;
     const interval = window.setInterval(() => {
@@ -116,17 +140,19 @@ export function useVaultStorage(activeActorName: string) {
         return false;
       }
       if (!/^\d{6}$/.test(mfaCode.trim())) {
-        setUnlockError('El código MFA debe contener exactamente 6 dígitos numéricos (ej. 482910).');
+        setUnlockError(
+          'El código MFA debe contener exactamente 6 dígitos numéricos (ejemplo: 482910).'
+        );
         appendLog('VAULT_MFA_ATTEMPT', 'Formato MFA inválido', 'DENIED');
         return false;
       }
       setIsUnlocked(true);
       setAutolockRemaining(AUTOLOCK_SECONDS);
       appendLog('VAULT_UNLOCKED', 'Bóveda Zero-Knowledge + MFA 6 dígitos', 'OK');
-      loadDocuments();
+      loadVaultData();
       return true;
     },
-    [appendLog, loadDocuments]
+    [appendLog, loadVaultData]
   );
 
   const lockVaultNow = useCallback(() => {
@@ -135,23 +161,80 @@ export function useVaultStorage(activeActorName: string) {
     appendLog('VAULT_LOCKED_MANUAL', 'Bloqueo inmediato ejecutado', 'OK');
   }, [appendLog]);
 
-  const selectVaultAndFolder = useCallback((vault: VaultName, folder?: string) => {
-    setSelectedVault(vault);
-    const folders = VAULT_STRUCTURE[vault];
-    setSelectedFolder(folder && folders.includes(folder) ? folder : folders[0]);
-  }, []);
+  const selectVaultAndFolder = useCallback(
+    (vaultName: string, folder?: string) => {
+      setSelectedVault(vaultName);
+      const found = vaults.find((v) => v.name === vaultName);
+      const folders = found?.folders || ['General'];
+      setSelectedFolder(folder && folders.includes(folder) ? folder : folders[0]);
+    },
+    [vaults]
+  );
 
-  const saveSignedDocumentToVault = useCallback(
+  const createNewVault = useCallback(
     async (params: {
-      vault: VaultName;
+      name: string;
+      folders?: string[];
+      description?: string;
+    }) => {
+      const response = await createVault(params);
+      setDataSource(response.source);
+      setLastSecurityMeta(response.securityMeta);
+      if (response.ok && response.data) {
+        setVaults((prev) => [...prev, response.data!]);
+        setSelectedVault(response.data.name);
+        setSelectedFolder(response.data.folders[0] || 'General');
+        appendLog('CREATE_CUSTOM_VAULT', response.data.name, 'OK');
+      }
+      return response;
+    },
+    [appendLog]
+  );
+
+  const saveDocumentToVault = useCallback(
+    async (params: {
+      existingId?: string | null;
+      vault: string;
       folder: string;
       fileName: string;
+      status: 'Borrador' | 'Firmado';
+      templateType?: LegalTemplateType | null;
+      formData?: Record<string, unknown> | null;
       htmlContent: string;
-      signatureData: string;
-      hashSha256: string;
+      signatureData?: string | null;
+      hashSha256?: string | null;
       version?: string;
     }) => {
-      const byteSize = Math.max(48, Math.round(new Blob([params.htmlContent]).size / 1024) + 120);
+      const byteSize = Math.max(48, Math.round(new Blob([params.htmlContent]).size / 1024) + 96);
+
+      if (params.existingId) {
+        const response = await updateVaultDocument(params.existingId, {
+          vault: params.vault,
+          folder: params.folder,
+          file_name: params.fileName,
+          file_size: `${byteSize} KB`,
+          status: params.status,
+          template_type: params.templateType ?? null,
+          form_data: params.formData ?? null,
+          html_content: params.htmlContent,
+          signature_data: params.signatureData ?? null,
+          hash_sha256: params.hashSha256 ?? null,
+        });
+        setDataSource(response.source);
+        setLastSecurityMeta(response.securityMeta);
+        if (response.ok && response.data) {
+          setDocuments((prev) =>
+            prev.map((d) => (d.id === params.existingId ? response.data! : d))
+          );
+          appendLog(
+            'UPDATE_VAULT_DOC',
+            `${params.vault}/${params.folder}/${params.fileName}`,
+            'OK'
+          );
+        }
+        return response;
+      }
+
       const response = await createVaultDocument({
         vault: params.vault,
         folder: params.folder,
@@ -159,10 +242,12 @@ export function useVaultStorage(activeActorName: string) {
         file_type: 'application/pdf',
         file_size: `${byteSize} KB`,
         version: params.version || 'v1',
-        status: 'Firmado',
+        status: params.status,
+        template_type: params.templateType ?? null,
+        form_data: params.formData ?? null,
         html_content: params.htmlContent,
-        signature_data: params.signatureData,
-        hash_sha256: params.hashSha256,
+        signature_data: params.signatureData ?? null,
+        hash_sha256: params.hashSha256 ?? null,
       });
 
       setDataSource(response.source);
@@ -170,7 +255,48 @@ export function useVaultStorage(activeActorName: string) {
 
       if (response.ok && response.data) {
         setDocuments((prev) => [response.data!, ...prev]);
-        appendLog('API_SYNC_SIGNED_DOC', `${params.vault}/${params.folder}/${params.fileName}`, 'OK');
+        appendLog(
+          'SAVE_DOC_TO_VAULT',
+          `${params.vault}/${params.folder}/${params.fileName}`,
+          'OK'
+        );
+      }
+      return response;
+    },
+    [appendLog]
+  );
+
+  /**
+   * Firma un documento ya guardado (desde HomeView "Firmar ahora" o directamente en VaultView).
+   */
+  const signExistingDocument = useCallback(
+    async (doc: DocumentItem, signature: SignaturePayload) => {
+      const baseHtml =
+        doc.html_content ||
+        `<div style="font-family: Georgia, serif; padding: 16px;"><h1>${doc.file_name}</h1></div>`;
+      const stampedHtml = baseHtml.includes('data-coparenta-signature="true"')
+        ? baseHtml
+        : `${baseHtml}${buildSignatureStampHtml(signature)}`;
+
+      const nextFileName = doc.file_name.includes('_Borrador')
+        ? doc.file_name.replace('_Borrador', '_Firmado')
+        : doc.file_name.includes('_Firmado')
+          ? doc.file_name
+          : doc.file_name.replace(/(\.pdf)?$/i, '_Firmado.pdf');
+
+      const response = await updateVaultDocument(doc.id, {
+        file_name: nextFileName,
+        status: 'Firmado',
+        html_content: stampedHtml,
+        signature_data: `${signature.signerName} (${signature.signedAtUtc})`,
+        hash_sha256: signature.hashSha256,
+      });
+
+      setDataSource(response.source);
+      setLastSecurityMeta(response.securityMeta);
+      if (response.ok && response.data) {
+        setDocuments((prev) => prev.map((item) => (item.id === doc.id ? response.data! : item)));
+        appendLog('SIGN_EXISTING_DOCUMENT', `${doc.vault}/${nextFileName}`, 'OK');
       }
       return response;
     },
@@ -186,13 +312,13 @@ export function useVaultStorage(activeActorName: string) {
       const hash = await computeSha256(`${finalName}|${file.size}|${Date.now()}`);
 
       const htmlPreview = `
-        <div style="font-family: Georgia, serif; padding: 16px; color: #0f172a;">
-          <h1 style="font-size: 18px; border-bottom: 2px solid #1e3a8a; padding-bottom: 8px;">Expediente Cargado en Bóveda Cifrada</h1>
+        <div style="font-family: Georgia, serif; padding: 16px; color: #1F2937;">
+          <h1 style="font-size: 18px; border-bottom: 2px solid #4F9975; padding-bottom: 8px;">Expediente Cargado en Bóveda Cifrada</h1>
           <p><strong>Archivo:</strong> ${finalName}</p>
           <p><strong>Ubicación:</strong> ${selectedVault} / ${selectedFolder}</p>
           <p><strong>Tamaño original:</strong> ${Math.max(1, Math.round(file.size / 1024))} KB</p>
-          <p><strong>Subido por:</strong> ${activeActorName}</p>
-          <p style="font-family: monospace; font-size: 11px; margin-top: 16px; background: #f8fafc; padding: 10px; border: 1px solid #cbd5e1;">
+          <p><strong>Cargado por:</strong> ${activeActorName}</p>
+          <p style="font-family: monospace; font-size: 11px; margin-top: 16px; background: #F8FAFC; padding: 10px; border: 1px solid #DCDCDC;">
             SHA-256: ${hash}
           </p>
         </div>
@@ -205,7 +331,9 @@ export function useVaultStorage(activeActorName: string) {
         file_type: file.type || 'application/pdf',
         file_size: `${Math.max(1, Math.round(file.size / 1024))} KB`,
         version: 'v1',
-        status: 'Cifrado',
+        status: 'Borrador',
+        template_type: null,
+        form_data: null,
         html_content: htmlPreview,
         signature_data: null,
         hash_sha256: hash,
@@ -215,7 +343,11 @@ export function useVaultStorage(activeActorName: string) {
       setLastSecurityMeta(response.securityMeta);
       if (response.ok && response.data) {
         setDocuments((prev) => [response.data!, ...prev]);
-        appendLog('UPLOAD_ENCRYPTED_FILE', `${selectedVault}/${selectedFolder}/${finalName}`, 'OK');
+        appendLog(
+          'UPLOAD_ENCRYPTED_FILE',
+          `${selectedVault}/${selectedFolder}/${finalName}`,
+          'OK'
+        );
         return { ok: true };
       }
       return { ok: false, error: response.error || 'No se pudo cargar el archivo.' };
@@ -229,7 +361,7 @@ export function useVaultStorage(activeActorName: string) {
         return {
           ok: false,
           error:
-            'Formato inválido según Protocolo CobraTEK: el nombre debe iniciar con AAAA-MM_ seguido de caracteres alfanuméricos o guiones bajos (ej. 2026-04_Acuerdo_v2_Firmado.pdf).',
+            'Formato inválido según Protocolo CobraTEK: el nombre debe iniciar con AAAA-MM_ seguido de caracteres válidos (ejemplo: 2026-04_Acuerdo_v2_Firmado.pdf).',
         };
       }
       const response = await renameVaultDocument(id, newName.trim());
@@ -280,7 +412,7 @@ export function useVaultStorage(activeActorName: string) {
       const target = collaborators.find((c) => c.id === id);
       setCollaborators((prev) => prev.filter((c) => c.id !== id));
       if (target) {
-        appendLog('REVOKE_COLLABORATOR', `${target.email}`, 'REVOKED');
+        appendLog('REVOKE_COLLABORATOR', target.email, 'REVOKED');
       }
     },
     [appendLog, collaborators]
@@ -327,17 +459,19 @@ export function useVaultStorage(activeActorName: string) {
     demoMasterKeyHint: DEMO_MASTER_KEY,
     unlockVault,
     lockVaultNow,
-    vaultStructure: VAULT_STRUCTURE,
+    vaults,
     selectedVault,
     selectedFolder,
     selectVaultAndFolder,
+    createNewVault,
     documents,
     filteredDocuments,
     isLoadingDocs,
     dataSource,
     lastSecurityMeta,
-    loadDocuments,
-    saveSignedDocumentToVault,
+    loadDocuments: loadVaultData,
+    saveDocumentToVault,
+    signExistingDocument,
     uploadLocalFileToVault,
     renameDocument,
     collaborators,

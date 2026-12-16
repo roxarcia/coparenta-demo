@@ -1,74 +1,108 @@
 /**
- * CoParenta (CobraTEK) — Controlador: useDocumentEditor
- * Gestiona la selección de trámites legales, cuestionarios guiados con validación
- * obligatoria (RNF-05), vista previa en vivo, editor enriquecido (RF-R05) y
- * exportación real a PDF y DOCX (RNF-06).
+ * CoParenta by CobraTEK — Controlador: useDocumentEditor
+ * Gestiona la creación y edición de los 3 documentos:
+ *  - Manutención Infantil (`/crear-documento/manutencion`)
+ *  - Permiso de Viaje (`/crear-documento/permiso-viaje`)
+ *  - Distribución de Bienes (`/crear-documento/distribucion-bienes`)
+ *
+ * Todos los campos inician 100% vacíos; soporta carga de borrador existente para edición,
+ * toggle de vista previa lateral, editor enriquecido (RF-R05) y exportación real PDF/DOCX.
  */
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  INITIAL_PARENTING_PLAN_DATA,
-  INITIAL_TRAVEL_AUTH_DATA,
+  EMPTY_ASSET_DISTRIBUTION_FORM,
+  EMPTY_CHILD_SUPPORT_FORM,
+  EMPTY_TRAVEL_AUTH_FORM,
   LEGAL_TEMPLATES,
-  PILOT_CHILD_SUPPORT_DATA,
 } from '../models/pilotData';
 import {
+  AssetDistributionFormData,
   ChildSupportFormData,
+  DocumentItem,
   LegalTemplate,
   LegalTemplateType,
-  ParentingPlanFormData,
   SignaturePayload,
   TravelAuthFormData,
 } from '../models/types';
 import {
   buildCobraTekFileName,
   buildSignatureStampHtml,
+  calculateAssetDistribution,
   calculateChildSupport,
   exportHtmlToDocx,
   exportHtmlToPdf,
+  generateAssetDistributionDocumentHtml,
   generateChildSupportDocumentHtml,
-  generateParentingPlanDocumentHtml,
   generateTravelAuthDocumentHtml,
 } from '../utils/documentExport';
 
-export function useDocumentEditor() {
-  const [activeTemplateType, setActiveTemplateType] = useState<LegalTemplateType>('child_support');
-
-  // Estados de formularios de los 3 trámites
-  const [childSupportForm, setChildSupportForm] = useState<ChildSupportFormData>({
-    custodialParentName: 'Carlos Mendoza',
-    custodialParentIncome: 0,
-    obligatedParentName: 'Valeria Rivas',
-    obligatedParentIncome: 0,
-    minorName: 'Luis Mateo Mendoza Rivas',
-    minorAge: 8,
-    schoolExpense: 0,
-    healthInsuranceExpense: 0,
-    jurisdiction: 'Jurisdicción Familiar Metropolitana',
-    paymentDayOfMonth: 5,
-    paymentMethod: 'Transferencia bancaria verificable a cuenta designada',
-  });
-  const [childSupportAssembled, setChildSupportAssembled] = useState(false);
-
-  const [parentingPlanForm, setParentingPlanForm] = useState<ParentingPlanFormData>(
-    INITIAL_PARENTING_PLAN_DATA
+export function useDocumentEditor(
+  initialType: LegalTemplateType,
+  existingDocument?: DocumentItem | null
+) {
+  const [activeTemplateType, setActiveTemplateType] =
+    useState<LegalTemplateType>(initialType);
+  const [editingDocumentId, setEditingDocumentId] = useState<string | null>(
+    existingDocument?.id || null
   );
-  const [parentingStep, setParentingStep] = useState<number>(1);
-  const [parentingValidationError, setParentingValidationError] = useState<string | null>(null);
 
+  const [childSupportForm, setChildSupportForm] = useState<ChildSupportFormData>(
+    EMPTY_CHILD_SUPPORT_FORM
+  );
   const [travelAuthForm, setTravelAuthForm] = useState<TravelAuthFormData>(
-    INITIAL_TRAVEL_AUTH_DATA
+    EMPTY_TRAVEL_AUTH_FORM
   );
+  const [assetDistributionForm, setAssetDistributionForm] =
+    useState<AssetDistributionFormData>(EMPTY_ASSET_DISTRIBUTION_FORM);
 
-  // Estado del editor avanzado (RF-R05) y firma aplicada
-  const [isAdvancedEditorOpen, setIsAdvancedEditorOpen] = useState(false);
-  const [customHtmlMap, setCustomHtmlMap] = useState<Partial<Record<LegalTemplateType, string>>>({});
-  const [signatureMap, setSignatureMap] = useState<Partial<Record<LegalTemplateType, SignaturePayload>>>({});
-  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [showPreview, setShowPreview] = useState<boolean>(true);
+  const [isAdvancedEditorOpen, setIsAdvancedEditorOpen] = useState<boolean>(false);
+  const [customHtml, setCustomHtml] = useState<string | null>(null);
+  const [currentSignature, setCurrentSignature] = useState<SignaturePayload | null>(null);
+  const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
+
+  // Sincronizar cuando cambia el parámetro :tipo de la ruta o se abre un documento para editar
+  useEffect(() => {
+    setActiveTemplateType(initialType);
+    setIsAdvancedEditorOpen(false);
+    setCurrentSignature(null);
+
+    if (existingDocument && existingDocument.id) {
+      setEditingDocumentId(existingDocument.id);
+      const data = existingDocument.form_data;
+      if (data && initialType === 'manutencion') {
+        setChildSupportForm({
+          ...EMPTY_CHILD_SUPPORT_FORM,
+          ...(data as Partial<ChildSupportFormData>),
+        });
+        setCustomHtml(null);
+      } else if (data && initialType === 'permiso-viaje') {
+        setTravelAuthForm({
+          ...EMPTY_TRAVEL_AUTH_FORM,
+          ...(data as Partial<TravelAuthFormData>),
+        });
+        setCustomHtml(null);
+      } else if (data && initialType === 'distribucion-bienes') {
+        setAssetDistributionForm({
+          ...EMPTY_ASSET_DISTRIBUTION_FORM,
+          ...(data as Partial<AssetDistributionFormData>),
+        });
+        setCustomHtml(null);
+      } else if (existingDocument.html_content) {
+        setCustomHtml(existingDocument.html_content);
+      }
+    } else {
+      setEditingDocumentId(null);
+      setChildSupportForm(EMPTY_CHILD_SUPPORT_FORM);
+      setTravelAuthForm(EMPTY_TRAVEL_AUTH_FORM);
+      setAssetDistributionForm(EMPTY_ASSET_DISTRIBUTION_FORM);
+      setCustomHtml(null);
+    }
+  }, [initialType, existingDocument]);
 
   const activeTemplate: LegalTemplate = useMemo(
-    () =>
-      LEGAL_TEMPLATES.find((t) => t.type === activeTemplateType) || LEGAL_TEMPLATES[0],
+    () => LEGAL_TEMPLATES.find((t) => t.type === activeTemplateType) || LEGAL_TEMPLATES[0],
     [activeTemplateType]
   );
 
@@ -77,19 +111,32 @@ export function useDocumentEditor() {
     [childSupportForm]
   );
 
+  const assetDistributionCalc = useMemo(
+    () => calculateAssetDistribution(assetDistributionForm),
+    [assetDistributionForm]
+  );
+
   const generatedHtml = useMemo(() => {
-    if (activeTemplateType === 'child_support') {
+    if (activeTemplateType === 'manutencion') {
       return generateChildSupportDocumentHtml(childSupportForm, childSupportCalc);
     }
-    if (activeTemplateType === 'parenting_plan') {
-      return generateParentingPlanDocumentHtml(parentingPlanForm);
+    if (activeTemplateType === 'permiso-viaje') {
+      return generateTravelAuthDocumentHtml(travelAuthForm);
     }
-    return generateTravelAuthDocumentHtml(travelAuthForm);
-  }, [activeTemplateType, childSupportForm, childSupportCalc, parentingPlanForm, travelAuthForm]);
+    return generateAssetDistributionDocumentHtml(
+      assetDistributionForm,
+      assetDistributionCalc
+    );
+  }, [
+    activeTemplateType,
+    assetDistributionCalc,
+    assetDistributionForm,
+    childSupportCalc,
+    childSupportForm,
+    travelAuthForm,
+  ]);
 
-  const currentSignature = signatureMap[activeTemplateType] || null;
-
-  const baseDocumentHtml = customHtmlMap[activeTemplateType] ?? generatedHtml;
+  const baseDocumentHtml = customHtml ?? generatedHtml;
 
   const finalDocumentHtml = useMemo(() => {
     if (!currentSignature) return baseDocumentHtml;
@@ -99,104 +146,34 @@ export function useDocumentEditor() {
     return `${baseDocumentHtml}${buildSignatureStampHtml(currentSignature)}`;
   }, [baseDocumentHtml, currentSignature]);
 
-  const selectTemplate = useCallback((type: LegalTemplateType) => {
-    setActiveTemplateType(type);
-    setIsAdvancedEditorOpen(false);
-    setParentingValidationError(null);
-  }, []);
-
-  const loadPilotChildSupport = useCallback(() => {
-    setChildSupportForm(PILOT_CHILD_SUPPORT_DATA);
-    setCustomHtmlMap((prev) => {
-      const next = { ...prev };
-      delete next.child_support;
-      return next;
-    });
-  }, []);
-
-  const assembleChildSupportDraft = useCallback(() => {
-    setChildSupportAssembled(true);
-    setCustomHtmlMap((prev) => {
-      const next = { ...prev };
-      delete next.child_support;
-      return next;
-    });
-  }, []);
-
-  // Validación obligatoria por paso del Plan de Crianza (RNF-05)
-  const validateParentingStep = useCallback(
-    (step: number): string | null => {
-      if (step === 1) {
-        if (!parentingPlanForm.custodialParentName.trim()) {
-          return 'Campo obligatorio: ingresa el nombre del Progenitor Custodio.';
-        }
-        if (!parentingPlanForm.nonCustodialParentName.trim()) {
-          return 'Campo obligatorio: ingresa el nombre del Segundo Progenitor.';
-        }
-        if (!parentingPlanForm.minorName.trim()) {
-          return 'Campo obligatorio: ingresa el nombre completo del menor.';
-        }
-        if (!parentingPlanForm.effectiveDate.trim()) {
-          return 'Campo obligatorio: selecciona la fecha de entrada en vigencia del plan.';
-        }
-      }
-      if (step === 2) {
-        if (!parentingPlanForm.legalCustodyType.trim() || !parentingPlanForm.physicalCustodyType.trim()) {
-          return 'Campo obligatorio: selecciona las modalidades de custodia legal y física.';
-        }
-        if (parentingPlanForm.sharedCustodyDescription.trim().length < 25) {
-          return 'Campo crítico requerido: describe el acuerdo de custodia física compartida (o utiliza "✨ Ayúdame a responder").';
-        }
-      }
-      if (step === 3) {
-        if (!parentingPlanForm.decisionMakingProtocol.trim() || !parentingPlanForm.disputeResolutionMethod.trim()) {
-          return 'Campo obligatorio: define el protocolo de decisiones y resolución de conflictos.';
-        }
-      }
-      return null;
-    },
-    [parentingPlanForm]
-  );
-
-  const nextParentingStep = useCallback(() => {
-    const err = validateParentingStep(parentingStep);
-    if (err) {
-      setParentingValidationError(err);
-      return false;
+  const activeFormData = useMemo<Record<string, unknown>>(() => {
+    if (activeTemplateType === 'manutencion') {
+      return childSupportForm as unknown as Record<string, unknown>;
     }
-    setParentingValidationError(null);
-    setParentingStep((prev) => Math.min(3, prev + 1));
-    return true;
-  }, [parentingStep, validateParentingStep]);
+    if (activeTemplateType === 'permiso-viaje') {
+      return travelAuthForm as unknown as Record<string, unknown>;
+    }
+    return assetDistributionForm as unknown as Record<string, unknown>;
+  }, [activeTemplateType, assetDistributionForm, childSupportForm, travelAuthForm]);
 
-  const prevParentingStep = useCallback(() => {
-    setParentingValidationError(null);
-    setParentingStep((prev) => Math.max(1, prev - 1));
+  const togglePreview = useCallback(() => {
+    setShowPreview((prev) => !prev);
   }, []);
-
-  const setCustomHtml = useCallback(
-    (html: string) => {
-      setCustomHtmlMap((prev) => ({ ...prev, [activeTemplateType]: html }));
-    },
-    [activeTemplateType]
-  );
 
   const toggleAdvancedEditor = useCallback(() => {
+    setShowPreview(true);
     setIsAdvancedEditorOpen((prev) => {
       const next = !prev;
-      if (next && !customHtmlMap[activeTemplateType]) {
-        setCustomHtmlMap((curr) => ({ ...curr, [activeTemplateType]: generatedHtml }));
+      if (next && !customHtml) {
+        setCustomHtml(generatedHtml);
       }
       return next;
     });
-  }, [activeTemplateType, customHtmlMap, generatedHtml]);
+  }, [customHtml, generatedHtml]);
 
-  const attachSignatureToCurrent = useCallback(
-    (signature: SignaturePayload) => {
-      setSignatureMap((prev) => ({ ...prev, [activeTemplateType]: signature }));
-    },
-    [activeTemplateType]
-  );
+  const attachSignatureToCurrent = useCallback((signature: SignaturePayload) => {
+    setCurrentSignature(signature);
+  }, []);
 
   const suggestedFileName = useMemo(() => {
     const suffix = currentSignature ? 'Firmado' : 'Borrador';
@@ -220,22 +197,20 @@ export function useDocumentEditor() {
     templates: LEGAL_TEMPLATES,
     activeTemplateType,
     activeTemplate,
-    selectTemplate,
+    editingDocumentId,
+    setEditingDocumentId,
     childSupportForm,
     setChildSupportForm,
     childSupportCalc,
-    childSupportAssembled,
-    loadPilotChildSupport,
-    assembleChildSupportDraft,
-    parentingPlanForm,
-    setParentingPlanForm,
-    parentingStep,
-    parentingValidationError,
-    setParentingValidationError,
-    nextParentingStep,
-    prevParentingStep,
     travelAuthForm,
     setTravelAuthForm,
+    assetDistributionForm,
+    setAssetDistributionForm,
+    assetDistributionCalc,
+    activeFormData,
+    showPreview,
+    setShowPreview,
+    togglePreview,
     isAdvancedEditorOpen,
     toggleAdvancedEditor,
     baseDocumentHtml,

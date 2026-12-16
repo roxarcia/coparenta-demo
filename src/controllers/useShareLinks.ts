@@ -1,12 +1,11 @@
 /**
- * CoParenta (CobraTEK) — Controlador: useShareLinks y usePublicSharedVerification
- * Gestiona la creación, copia y revocación en tiempo real de enlaces probatorios
- * externos en Supabase (`coparenta_shared_links`) y la verificación pública en
- * `/#/shared/:token` mediante Supabase Realtime (postgres_changes).
+ * CoParenta by CobraTEK — Controlador: useShareLinks y usePublicSharedVerification
+ * Permite emitir y revocar enlaces probatorios en tiempo real tanto para un documento
+ * individual como para una bóveda completa (`scope: 'document' | 'vault'`).
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { DocumentItem, SharedLink } from '../models/types';
+import { DocumentItem, SharedLink, ShareScope } from '../models/types';
 import {
   createSharedLink,
   fetchSharedLinks,
@@ -17,36 +16,52 @@ import {
 
 export function buildPublicShareUrl(token: string): string {
   const origin = window.location.origin;
-  const pathname = window.location.pathname === '/' ? '' : window.location.pathname.replace(/\/$/, '');
+  const pathname =
+    window.location.pathname === '/' ? '' : window.location.pathname.replace(/\/$/, '');
   return `${origin}${pathname}/#/shared/${token}`;
 }
 
-export function useShareLinks(onAudit?: (action: string, resource: string, result?: 'OK' | 'REVOKED') => void) {
+export function useShareLinks(
+  onAudit?: (action: string, resource: string, result?: 'OK' | 'REVOKED') => void
+) {
   const [links, setLinks] = useState<SharedLink[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const loadLinks = useCallback(async (documentId?: string) => {
-    setIsLoading(true);
-    try {
-      const response = await fetchSharedLinks(documentId);
-      if (response.ok && response.data) {
-        setLinks(response.data);
+  const loadLinks = useCallback(
+    async (filter?: { documentId?: string; vaultName?: string }) => {
+      setIsLoading(true);
+      try {
+        const response = await fetchSharedLinks(filter);
+        if (response.ok && response.data) {
+          setLinks(response.data);
+        }
+      } finally {
+        setIsLoading(false);
       }
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+    },
+    []
+  );
 
   const generateLink = useCallback(
-    async (documentId: string, fileName: string, expiresAt: string) => {
+    async (params: {
+      scope: ShareScope;
+      documentId?: string | null;
+      vaultName?: string | null;
+      fileName: string;
+      expiresAt: string;
+    }) => {
       setIsCreating(true);
       try {
-        const response = await createSharedLink({ documentId, fileName, expiresAt });
+        const response = await createSharedLink(params);
         if (response.ok && response.data) {
           setLinks((prev) => [response.data!, ...prev]);
-          onAudit?.('CREATE_SHARED_LINK', `${fileName} (token ${response.data.token})`, 'OK');
+          onAudit?.(
+            params.scope === 'vault' ? 'CREATE_VAULT_SHARE_LINK' : 'CREATE_DOC_SHARE_LINK',
+            `${params.fileName} (token ${response.data.token})`,
+            'OK'
+          );
         }
         return response;
       } finally {
@@ -63,7 +78,11 @@ export function useShareLinks(onAudit?: (action: string, resource: string, resul
         setLinks((prev) =>
           prev.map((item) => (item.id === linkId ? response.data! : item))
         );
-        onAudit?.('REVOKE_SHARED_LINK', `${response.data.file_name} (is_active=false)`, 'REVOKED');
+        onAudit?.(
+          'REVOKE_SHARED_LINK',
+          `${response.data.file_name} (is_active=false)`,
+          'REVOKED'
+        );
       }
       return response;
     },
@@ -103,11 +122,12 @@ export function useShareLinks(onAudit?: (action: string, resource: string, resul
 
 /**
  * Hook dedicado a la vista pública `/#/shared/:token`.
- * Valida el código de seguridad de 6 caracteres y escucha Supabase Realtime en vivo.
+ * Soporta tanto documentos individuales como bóvedas completas con revocación en tiempo real.
  */
 export function usePublicSharedVerification(token: string) {
   const [link, setLink] = useState<SharedLink | null>(null);
   const [document, setDocument] = useState<DocumentItem | null>(null);
+  const [vaultDocuments, setVaultDocuments] = useState<DocumentItem[]>([]);
   const [source, setSource] = useState<'supabase' | 'localStorage'>('localStorage');
   const [isLoading, setIsLoading] = useState(true);
   const [isAuthorized, setIsAuthorized] = useState(false);
@@ -133,10 +153,12 @@ export function usePublicSharedVerification(token: string) {
       if (!res.ok || !res.data) {
         setLink(null);
         setDocument(null);
+        setVaultDocuments([]);
         setIsRevokedOrExpired(true);
       } else {
         setLink(res.data.link);
         setDocument(res.data.document);
+        setVaultDocuments(res.data.vaultDocuments);
         setIsRevokedOrExpired(!checkValidity(res.data.link));
       }
       setIsLoading(false);
@@ -166,7 +188,9 @@ export function usePublicSharedVerification(token: string) {
         return false;
       }
       if (inputCode.trim() !== link.security_code) {
-        setCodeError('Código de seguridad incorrecto. Verifica las mayúsculas y minúsculas.');
+        setCodeError(
+          'Código de seguridad incorrecto. Verifica las letras mayúsculas, minúsculas y números.'
+        );
         return false;
       }
       setIsAuthorized(true);
@@ -178,6 +202,7 @@ export function usePublicSharedVerification(token: string) {
   return {
     link,
     document,
+    vaultDocuments,
     source,
     isLoading,
     isAuthorized,

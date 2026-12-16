@@ -2,33 +2,61 @@
 @tailwind components;
 @tailwind utilities;
 
-/* [ESTILO PERSONALIZABLE] Estilos base y utilidades tipográficas para CoParenta */
+/* [ESTILO PERSONALIZABLE] Sistema de diseño CobraTEK para CoParenta */
 @layer base {
+  :root {
+    --brand-emerald: #6CB892;
+    --brand-pine: #4F9975;
+    --brand-mint: #8ACDAB;
+    --brand-steel: #969696;
+    --brand-silver: #DCDCDC;
+    --brand-white: #FEFFFE;
+  }
+
   body {
-    @apply bg-slate-50 text-slate-900 font-sans;
+    background-color: #FEFFFE;
+    color: #1F2937;
+    font-family: "Cocomat Pro", "Plus Jakarta Sans", "DM Sans", sans-serif;
+  }
+
+  h1, h2, h3, .font-title {
+    font-family: "Helios Extended", "Syne", "Montserrat", sans-serif;
   }
 
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-blue-600;
+    outline: 2px solid #4F9975;
+    outline-offset: 2px;
   }
 }
 
+.modular-card {
+  @apply rounded-2xl border border-brand-silver bg-brand-white transition-all duration-200;
+}
+
 .document-paper {
-  @apply bg-white border border-slate-200 rounded-lg shadow-sm p-6 sm:p-8 text-slate-900;
+  @apply rounded-xl border border-brand-silver bg-brand-white p-6 sm:p-8 text-neutral-900 shadow-sm;
 }
 
 .document-paper h1 {
-  @apply text-xl font-bold text-slate-900;
+  @apply text-lg font-bold text-neutral-900;
 }
 
 .document-paper h2 {
-  @apply text-sm font-bold text-blue-900 mt-4 mb-1;
+  @apply mt-5 mb-1.5 text-xs font-bold uppercase tracking-wider text-brand-pine;
 }
 
 .document-paper p {
-  @apply text-sm leading-relaxed mb-3;
+  @apply mb-3 text-sm leading-relaxed;
 }
 
 .document-paper ul {
-  @apply list-disc pl-5 text-sm space-y-1 mb-3;
+  @apply mb-3 list-disc space-y-1 pl-5 text-sm;
+}
+
+.doc-placeholder {
+  color: #969696;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid #969696;
+  padding: 0 2px;
 }

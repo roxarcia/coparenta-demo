@@ -1,24 +1,25 @@
 /**
- * CoParenta (CobraTEK) — Datos Semilla y Caso Piloto
- * Contiene actores, plantillas legales, documentos base y preguntas del asistente IA.
+ * CoParenta by CobraTEK — Catálogo de Actores, Plantillas Legales y Bóvedas Base
+ * Nota: El perfil inicia con 0 documentos precargados; las bóvedas base arrancan vacías.
  */
 
 import {
   ActorProfile,
+  AiHelperQuestion,
+  AssetDistributionFormData,
   ChildSupportFormData,
   Collaborator,
-  CoParentingAiQuestion,
-  DocumentItem,
   LegalTemplate,
-  ParentingPlanFormData,
+  LegalTemplateType,
   TravelAuthFormData,
-  VaultName,
+  VaultItem,
 } from './types';
 
 export const ACTORS: ActorProfile[] = [
   {
     id: 'actor-carlos',
     name: 'Carlos Mendoza',
+    firstName: 'Carlos',
     label: 'Carlos Mendoza (Progenitor Custodio - Propietario)',
     roleTitle: 'Progenitor Custodio · Propietario',
     role: 'owner',
@@ -31,6 +32,7 @@ export const ACTORS: ActorProfile[] = [
   {
     id: 'actor-valeria',
     name: 'Valeria Rivas',
+    firstName: 'Valeria',
     label: 'Valeria Rivas (Progenitor Obligado - Editora invitada)',
     roleTitle: 'Progenitor Obligado · Editora invitada',
     role: 'editor',
@@ -43,6 +45,7 @@ export const ACTORS: ActorProfile[] = [
   {
     id: 'actor-elena',
     name: 'Dra. Elena Méndez',
+    firstName: 'Elena',
     label: 'Dra. Elena Méndez (Abogada / Mediadora - Lectora)',
     roleTitle: 'Abogada / Mediadora · Lectora',
     role: 'viewer',
@@ -56,152 +59,111 @@ export const ACTORS: ActorProfile[] = [
 
 export const LEGAL_TEMPLATES: LegalTemplate[] = [
   {
-    id: 'tpl-child-support',
-    type: 'child_support',
-    code: 'RF-R01 / RF-R02',
-    title: 'Cálculo y Acuerdo de Manutención Infantil',
-    subtitle: 'Asistente IA con análisis de ingresos y proporcionalidad',
+    id: 'tpl-manutencion',
+    type: 'manutencion',
+    code: 'DOC-01',
+    title: 'Acuerdo de Manutención Infantil',
+    shortTitle: 'Manutención Infantil',
+    subtitle: 'Cálculo proporcional de ingresos, escolaridad y seguro médico',
     category: 'Obligaciones Alimentarias',
     estimatedMinutes: 8,
     description:
-      'Adjunta constancias de ingresos, ejecuta el cálculo proporcional guiado por IA y genera un acuerdo formal listo para firma electrónica y custodia.',
+      'Calcula en tiempo real la distribución proporcional de gastos ordinarios y extraordinarios del menor y genera un acuerdo formal listo para firma electrónica.',
     defaultVault: 'CoParenta_Familia',
     defaultFolder: 'Acuerdos_y_Adendas',
     fileSlug: 'Acuerdo_Manutencion_Infantil',
   },
   {
-    id: 'tpl-parenting-plan',
-    type: 'parenting_plan',
-    code: 'RF-R03',
-    title: 'Plan de Crianza / Custodia',
-    subtitle: 'Cuestionario paso a paso con redacción asistida por IA',
-    category: 'Guarda y Crianza',
-    estimatedMinutes: 10,
-    description:
-      'Define custodia legal, régimen de convivencia física, traslados, vacaciones y resolución de conflictos con validación obligatoria de cláusulas.',
-    defaultVault: 'CoParenta_Familia',
-    defaultFolder: 'Acuerdos_y_Adendas',
-    fileSlug: 'Plan_de_Crianza_Custodia',
-  },
-  {
-    id: 'tpl-travel-auth',
-    type: 'travel_auth',
-    code: 'RF-R04',
+    id: 'tpl-permiso-viaje',
+    type: 'permiso-viaje',
+    code: 'DOC-02',
     title: 'Autorización Temporal de Viaje para Menores',
-    subtitle: 'Permiso formal con cobertura médica de emergencia',
+    shortTitle: 'Permiso de Viaje',
+    subtitle: 'Itinerario verificado, acompañante y autorización médica temporal',
     category: 'Permisos y Traslados',
     estimatedMinutes: 5,
     description:
-      'Genera un permiso temporal verificable indicando destino, itinerario, acompañante responsable y consentimiento médico temporal.',
+      'Redacta un permiso formal de salida para menores con fechas, destino, responsable de viaje y cobertura de consentimiento médico de urgencia.',
     defaultVault: 'CoParenta_Familia',
     defaultFolder: 'Ordinarios',
-    fileSlug: 'Autorizacion_Viaje_Menor',
+    fileSlug: 'Permiso_Temporal_Viaje',
+  },
+  {
+    id: 'tpl-distribucion-bienes',
+    type: 'distribucion-bienes',
+    code: 'DOC-03',
+    title: 'Acuerdo de Distribución de Bienes',
+    shortTitle: 'Distribución de Bienes',
+    subtitle: 'Balance de activos, pasivos, patrimonio neto común y adjudicación',
+    category: 'Patrimonio Familiar',
+    estimatedMinutes: 10,
+    description:
+      'Consolida inmuebles, ahorros, vehículos y deudas comunes para calcular el patrimonio neto repartible y formalizar la adjudicación entre ambas partes.',
+    defaultVault: 'CoParenta_Patrimonio',
+    defaultFolder: 'Bienes_Comunes',
+    fileSlug: 'Acuerdo_Distribucion_Bienes',
   },
 ];
 
-export const VAULT_STRUCTURE: Record<VaultName, string[]> = {
-  CoParenta_Familia: ['Acuerdos_y_Adendas', 'Ordinarios'],
-  CoParenta_Patrimonio: ['General'],
+export const DEFAULT_VAULTS: Omit<VaultItem, 'id' | 'created_at'>[] = [
+  {
+    name: 'CoParenta_Familia',
+    folders: ['Acuerdos_y_Adendas', 'Ordinarios'],
+    description: 'Bóveda principal para acuerdos familiares, manutención y permisos de viaje.',
+  },
+  {
+    name: 'CoParenta_Patrimonio',
+    folders: ['General', 'Bienes_Comunes'],
+    description: 'Bóveda cifrada para inventarios, distribución de bienes y pólizas.',
+  },
+];
+
+export const EMPTY_CHILD_SUPPORT_FORM: ChildSupportFormData = {
+  custodialParentName: '',
+  custodialParentIncome: '',
+  obligatedParentName: '',
+  obligatedParentIncome: '',
+  minorName: '',
+  minorAge: '',
+  schoolExpense: '',
+  healthInsuranceExpense: '',
+  jurisdiction: '',
+  paymentDayOfMonth: '',
+  paymentMethod: '',
+  additionalAgreements: '',
 };
 
-export const PILOT_CHILD_SUPPORT_DATA: ChildSupportFormData = {
-  custodialParentName: 'Carlos Mendoza',
-  custodialParentIncome: 3200,
-  obligatedParentName: 'Valeria Rivas',
-  obligatedParentIncome: 2100,
-  minorName: 'Luis Mateo Mendoza Rivas',
-  minorAge: 8,
-  schoolExpense: 450,
-  healthInsuranceExpense: 120,
-  jurisdiction: 'Jurisdicción Familiar Metropolitana',
-  paymentDayOfMonth: 5,
-  paymentMethod: 'Transferencia bancaria verificable a cuenta designada',
-};
-
-export const INITIAL_PARENTING_PLAN_DATA: ParentingPlanFormData = {
-  custodialParentName: 'Carlos Mendoza',
-  nonCustodialParentName: 'Valeria Rivas',
-  minorName: 'Luis Mateo Mendoza Rivas',
-  jurisdiction: 'Jurisdicción Familiar Metropolitana',
-  effectiveDate: '2026-04-01',
-  legalCustodyType: 'Custodia Legal Conjunta (decisiones compartidas en salud y educación)',
-  physicalCustodyType: 'Custodia Física Compartida con residencia principal con Progenitor Custodio',
-  sharedCustodyDescription: '',
-  decisionMakingProtocol: 'Consenso escrito en plataforma CoParenta con plazo máximo de 72 horas',
-  communicationChannel: 'Canal trazable de CoParenta y llamadas diarias de 19:00 a 19:30',
-  disputeResolutionMethod: 'Mediación familiar certificada previa a cualquier acción judicial',
-};
-
-export const INITIAL_TRAVEL_AUTH_DATA: TravelAuthFormData = {
-  minorName: 'Luis Mateo Mendoza Rivas',
-  minorDocumentId: 'PAS-LM-904821',
-  authorizingParentName: 'Valeria Rivas',
-  travelingCompanionName: 'Carlos Mendoza',
-  companionRelation: 'Progenitor Custodio (Padre)',
-  companionDocumentId: 'ID-CM-441092',
-  destinationCountryCity: 'San José, Costa Rica',
-  departureDate: '2026-07-10',
-  returnDate: '2026-07-20',
-  airlineOrTransport: 'Vuelo comercial directo — Aerolínea Regional #412',
-  lodgingAddress: 'Hotel Residencial Parque Sabana, Suite 402, San José',
-  emergencyPhone: '+1 (555) 234-8910',
+export const EMPTY_TRAVEL_AUTH_FORM: TravelAuthFormData = {
+  minorName: '',
+  minorDocumentId: '',
+  authorizingParentName: '',
+  travelingCompanionName: '',
+  companionRelation: '',
+  companionDocumentId: '',
+  destinationCountryCity: '',
+  departureDate: '',
+  returnDate: '',
+  airlineOrTransport: '',
+  lodgingAddress: '',
+  emergencyPhone: '',
   includeMedicalAuth: true,
-  medicalNotes:
-    'Sin alergias conocidas. Cuenta con póliza médica internacional vigente bajo cobertura familiar.',
+  medicalNotes: '',
 };
 
-export const COPARENTING_AI_QUESTIONS: CoParentingAiQuestion[] = [
-  {
-    id: 'weekdays',
-    topic: 'Entre semana',
-    question: '¿Cómo desean organizar la convivencia escolar de lunes a viernes?',
-    suggestions: [
-      'Residencia principal con Carlos; cenas con Valeria martes y jueves de 17:00 a 20:00.',
-      'Alternancia 2-2-3 semanal coordinada con el horario del colegio.',
-      'Lunes a miércoles con Carlos; jueves y viernes con Valeria.',
-    ],
-  },
-  {
-    id: 'weekends',
-    topic: 'Fines de semana',
-    question: '¿Cuál será la distribución de los fines de semana regulares?',
-    suggestions: [
-      'Fines de semana alternos desde el viernes a la salida del colegio hasta el domingo a las 19:00.',
-      'Dos fines de semana consecutivos alternos con pernocta completa.',
-      'Fines de semana alternos de sábado 09:00 a domingo 19:00.',
-    ],
-  },
-  {
-    id: 'holidays',
-    topic: 'Vacaciones escolares',
-    question: '¿Cómo dividirán las vacaciones de verano y recesos escolares largos?',
-    suggestions: [
-      'División equitativa al 50% en bloques de dos semanas, avisando itinerario con 30 días de anticipación.',
-      'Primera mitad del receso con Carlos en años pares y segunda mitad con Valeria (invirtiéndose en impares).',
-      'Dos semanas consecutivas garantizadas para cada progenitor durante julio y agosto.',
-    ],
-  },
-  {
-    id: 'transfers',
-    topic: 'Traslados y entregas',
-    question: '¿Dónde y cómo se realizarán los traslados e intercambios del menor?',
-    suggestions: [
-      'El progenitor que inicia su periodo recoge al menor en el colegio o en el domicilio habitual con tolerancia de 15 minutos.',
-      'Punto de entrega neutral en el centro escolar o domicilio principal, notificando llegada por CoParenta.',
-      'Traslados compartidos: entrega por quien concluye su turno y retorno coordinado.',
-    ],
-  },
-  {
-    id: 'special_dates',
-    topic: 'Fechas especiales',
-    question: '¿Qué regla aplicará para cumpleaños, Día del Padre/Madre y festividades?',
-    suggestions: [
-      'Día de la Madre con Valeria, Día del Padre con Carlos; Navidad y Año Nuevo alternados por año par/impar; cumpleaños compartido.',
-      'Alternancia anual completa de festividades principales y videollamada garantizada en cumpleaños.',
-      'Festividades nacionales divididas en dos bloques horarios (mañana y tarde) cada año.',
-    ],
-  },
-];
+export const EMPTY_ASSET_DISTRIBUTION_FORM: AssetDistributionFormData = {
+  partyAName: '',
+  partyBName: '',
+  jurisdiction: '',
+  effectiveDate: '',
+  realEstateValue: '',
+  financialAssetsValue: '',
+  vehiclesAndMovablesValue: '',
+  otherAssetsDescription: '',
+  mortgageDebtValue: '',
+  otherDebtsValue: '',
+  partyASharePercent: '',
+  adjudicationDescription: '',
+};
 
 export const INITIAL_COLLABORATORS: Collaborator[] = [
   {
@@ -210,7 +172,7 @@ export const INITIAL_COLLABORATORS: Collaborator[] = [
     name: 'Valeria Rivas',
     role: 'Editor',
     vault: 'CoParenta_Familia',
-    invitedAt: '2026-02-14',
+    invitedAt: '2026-03-01',
   },
   {
     id: 'collab-elena',
@@ -218,89 +180,105 @@ export const INITIAL_COLLABORATORS: Collaborator[] = [
     name: 'Dra. Elena Méndez',
     role: 'Viewer',
     vault: 'CoParenta_Familia',
-    invitedAt: '2026-03-01',
+    invitedAt: '2026-03-05',
   },
 ];
 
-export const PILOT_DOCUMENTS: Omit<DocumentItem, 'id' | 'created_at'>[] = [
-  {
-    vault: 'CoParenta_Familia',
-    folder: 'Acuerdos_y_Adendas',
-    file_name: '2026-03_Convenio_Marco_Coparentalidad_v1_Firmado.pdf',
-    file_type: 'application/pdf',
-    file_size: '248 KB',
-    version: 'v1',
-    status: 'Firmado',
-    html_content: `
-      <div style="font-family: Georgia, serif; color: #0f172a; line-height: 1.65; padding: 12px;">
-        <div style="border-bottom: 2px solid #1e3a8a; padding-bottom: 12px; margin-bottom: 18px;">
-          <p style="font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #475569; margin: 0;">CoParenta · Expediente Familiar Certificado</p>
-          <h1 style="font-size: 20px; margin: 6px 0 0 0; color: #0f172a;">CONVENIO MARCO DE COPARENTALIDAD RESPONSABLE</h1>
-          <p style="font-size: 12px; color: #64748b; margin: 4px 0 0 0;">Menor beneficiario: Luis Mateo Mendoza Rivas · Versión v1</p>
-        </div>
-        <p><strong>PRIMERA (PARTES):</strong> Comparecen libremente <strong>Carlos Mendoza</strong> (Progenitor Custodio) y <strong>Valeria Rivas</strong> (Progenitor Obligado), ambos en pleno ejercicio de la patria potestad sobre el menor <strong>Luis Mateo Mendoza Rivas</strong>.</p>
-        <p><strong>SEGUNDA (PRINCIPIO RECTOR):</strong> Ambas partes acuerdan que toda decisión educativa, médica y formativa priorizará el interés superior del menor, manteniendo comunicación respetuosa y documentada en la plataforma CoParenta.</p>
-        <p><strong>TERCERA (CUSTODIA DOCUMENTAL):</strong> Los acuerdos, adendas, constancias y autorizaciones se archivarán en la bóveda cifrada <code>CoParenta_Familia</code> siguiendo la nomenclatura estandarizada del Protocolo CobraTEK.</p>
-        <div style="margin-top: 24px; padding: 12px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; font-family: monospace; font-size: 11px;">
-          <div><strong>SELLO DE INTEGRIDAD DIGITAL COPARENTA</strong></div>
-          <div>Firmado electrónicamente por: Carlos Mendoza y Valeria Rivas</div>
-          <div>Marca temporal UTC: 2026-03-10T16:42:11Z</div>
-          <div>Hash SHA-256: 9f4e2a8c1b7d0e53c6a92f4183d0b5e7c2a19d84f603b1e5a8c47d2901f3b6e2</div>
-        </div>
-      </div>
-    `,
-    signature_data: 'Carlos Mendoza / Valeria Rivas (Firma Digital Certificada)',
-    hash_sha256: '9f4e2a8c1b7d0e53c6a92f4183d0b5e7c2a19d84f603b1e5a8c47d2901f3b6e2',
-  },
-  {
-    vault: 'CoParenta_Familia',
-    folder: 'Ordinarios',
-    file_name: '2026-03_Constancia_Colegiatura_LuisMateo_v1_Verificado.pdf',
-    file_type: 'application/pdf',
-    file_size: '134 KB',
-    version: 'v1',
-    status: 'Verificado',
-    html_content: `
-      <div style="font-family: Georgia, serif; color: #0f172a; line-height: 1.65; padding: 12px;">
-        <div style="border-bottom: 2px solid #1e3a8a; padding-bottom: 12px; margin-bottom: 18px;">
-          <p style="font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #475569; margin: 0;">CoParenta · Soporte Ordinario de Gastos</p>
-          <h1 style="font-size: 19px; margin: 6px 0 0 0;">CONSTANCIA DE COLEGIATURA Y SEGURO ESCOLAR</h1>
-        </div>
-        <p><strong>Estudiante:</strong> Luis Mateo Mendoza Rivas (Grado 3° Primaria)</p>
-        <p><strong>Mensualidad Escolar Verificada:</strong> $450.00 USD / mes</p>
-        <p><strong>Póliza de Seguro Médico Infantil:</strong> $120.00 USD / mes</p>
-        <p><strong>Total Gastos Extraordinarios Mensuales:</strong> $570.00 USD / mes</p>
-        <p style="font-size: 12px; color: #475569;">Documento archivado como respaldo verificable para el cálculo proporcional de obligaciones alimentarias.</p>
-      </div>
-    `,
-    signature_data: null,
-    hash_sha256: '3c8a1f94d2e07b6541c9e8a20b5f7d1c63e9a4b820d7f1c54e8a92b30d6f4e11',
-  },
-  {
-    vault: 'CoParenta_Patrimonio',
-    folder: 'General',
-    file_name: '2026-02_Inventario_Bienes_y_Polizas_v1_Firmado.pdf',
-    file_type: 'application/pdf',
-    file_size: '312 KB',
-    version: 'v1',
-    status: 'Firmado',
-    html_content: `
-      <div style="font-family: Georgia, serif; color: #0f172a; line-height: 1.65; padding: 12px;">
-        <div style="border-bottom: 2px solid #1e3a8a; padding-bottom: 12px; margin-bottom: 18px;">
-          <p style="font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #475569; margin: 0;">CoParenta · Bóveda Patrimonial Cifrada</p>
-          <h1 style="font-size: 19px; margin: 6px 0 0 0;">INVENTARIO PATRIMONIAL Y BENEFICIARIOS DE PÓLIZAS</h1>
-        </div>
-        <p><strong>Titularidad y Resguardo:</strong> Registro consolidado de fondo educativo y póliza de seguro de vida cuyo beneficiario directo es el menor <strong>Luis Mateo Mendoza Rivas</strong>.</p>
-        <ul>
-          <li>Fondo Universitario Fideicomiso Educativo #FE-2026-884 (Aportes conjuntos)</li>
-          <li>Póliza de Seguro Médico Familiar #SM-774120 ($120.00 USD/mes)</li>
-        </ul>
-        <div style="margin-top: 20px; padding: 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; font-family: monospace; font-size: 11px;">
-          <div><strong>Hash SHA-256:</strong> 7b2d9e41f8c30a56d1e7b942c8f0a351e6d2b489c0f7a135e8d4b290c6f1a823</div>
-        </div>
-      </div>
-    `,
-    signature_data: 'Carlos Mendoza (Propietario)',
-    hash_sha256: '7b2d9e41f8c30a56d1e7b942c8f0a351e6d2b489c0f7a135e8d4b290c6f1a823',
-  },
-];
+export const AI_HELPER_QUESTIONS_BY_TYPE: Record<LegalTemplateType, AiHelperQuestion[]> = {
+  manutencion: [
+    {
+      id: 'extra_expenses',
+      topic: 'Gastos extraordinarios',
+      question: '¿Cómo se aprobarán y dividirán gastos médicos o escolares no previstos?',
+      suggestions: [
+        'Previa notificación escrita con 72 horas de antelación, divididos según el mismo porcentaje proporcional de ingresos.',
+        'División equitativa al 50% previa cotización documentada en CoParenta.',
+        'Aprobación mutua obligatoria para todo gasto superior a $100.00 USD.',
+      ],
+    },
+    {
+      id: 'annual_review',
+      topic: 'Revisión anual',
+      question: '¿Bajo qué criterio se revisará el monto mensual de manutención?',
+      suggestions: [
+        'Revisión anual cada enero según inflación oficial o variación de ingresos superior al 15%.',
+        'Ajuste automático anual conforme al índice de precios al consumidor.',
+        'Revisión semestral mediante conciliación documentada en CoParenta.',
+      ],
+    },
+    {
+      id: 'payment_proof',
+      topic: 'Comprobantes de pago',
+      question: '¿Cómo quedará acreditado el cumplimiento puntual de cada cuota?',
+      suggestions: [
+        'Carga mensual del comprobante bancario en la bóveda CoParenta_Familia dentro de las 48 horas posteriores al pago.',
+        'Transferencia bancaria automática con referencia mensual verificable.',
+        'Recibo electrónico compartido y archivado en la carpeta Ordinarios.',
+      ],
+    },
+  ],
+  'permiso-viaje': [
+    {
+      id: 'medical_scope',
+      topic: 'Alcance médico',
+      question: '¿Qué atenciones médicas de urgencia cubre esta autorización durante el viaje?',
+      suggestions: [
+        'Consultas de urgencia, exámenes diagnósticos, hospitalización e intervenciones necesarias ante riesgo vital.',
+        'Atención ambulatoria y de emergencias, notificando inmediatamente al otro progenitor.',
+        'Cobertura completa mediante la póliza de asistencia internacional vigente del menor.',
+      ],
+    },
+    {
+      id: 'communication',
+      topic: 'Comunicación durante el viaje',
+      question: '¿Qué frecuencia de contacto tendrá el menor con el progenitor autorizante?',
+      suggestions: [
+        'Videollamada o llamada diaria en horario coordinado entre las 19:00 y 20:00 hora local.',
+        'Reporte de llegada al destino y comunicación abierta cada dos días.',
+        'Notificación inmediata de abordaje, llegada y retorno, más contacto libre por mensajería.',
+      ],
+    },
+    {
+      id: 'health_notes',
+      topic: 'Antecedentes clínicos',
+      question: '¿Existen alergias, medicamentos o indicaciones médicas relevantes?',
+      suggestions: [
+        'Sin alergias conocidas ni medicación permanente; porta copia digital de carnet de vacunas y seguro médico.',
+        'Porta receta médica actualizada y cobertura de seguro de viaje internacional activa.',
+        'Se adjunta ficha médica preventiva en la bóveda CoParenta_Familia.',
+      ],
+    },
+  ],
+  'distribucion-bienes': [
+    {
+      id: 'real_estate',
+      topic: 'Inmuebles comunes',
+      question: '¿Cuál será el destino de la vivienda o inmuebles incluidos en el patrimonio común?',
+      suggestions: [
+        'Venta consensuada a valor de tasación comercial y reparto del remanente neto tras cancelar hipoteca.',
+        'Adjudicación a una de las partes con compensación económica equivalente a la cuota neta de la otra parte.',
+        'Uso temporal asignado al progenitor custodio hasta la liquidación definitiva en un plazo de 24 meses.',
+      ],
+    },
+    {
+      id: 'debts',
+      topic: 'Liquidación de pasivos',
+      question: '¿Cómo se asumirán o cancelarán las deudas y obligaciones comunes vigentes?',
+      suggestions: [
+        'Cancelación prioritaria de hipotecas y pasivos comunes con cargo al patrimonio líquido antes del reparto final.',
+        'Asunción proporcional de deudas conforme al porcentaje de adjudicación pactado, liberando recíprocamente a las partes.',
+        'Cada parte asume exclusivamente las deudas asociadas al bien específico que se le adjudica.',
+      ],
+    },
+    {
+      id: 'transfer_timeline',
+      topic: 'Plazos de entrega y escrituración',
+      question: '¿En qué plazo se ejecutarán las transferencias, traspasos y entregas materiales?',
+      suggestions: [
+        'Dentro de los 60 días calendario siguientes a la firma electrónica, compartiendo gastos notariales en partes iguales.',
+        'Entrega material de bienes muebles en 15 días y escrituración registral en un máximo de 90 días.',
+        'Ejecución escalonada con acta de entrega y respaldo probatorio en la bóveda CoParenta_Patrimonio.',
+      ],
+    },
+  ],
+};

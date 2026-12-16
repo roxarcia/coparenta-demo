@@ -1,7 +1,11 @@
 /**
- * CoParenta (CobraTEK) — Enrutador Principal (HashRouter)
- * Usa HashRouter para compatibilidad total en Vercel/Netlify sin errores 404.
- * Incluye la ruta pública de verificación externa `/#/shared/:token`.
+ * CoParenta by CobraTEK — Enrutador Principal Multipágina (HashRouter)
+ * Rutas:
+ *  - `/`                         -> HomeView
+ *  - `/asistente`                -> AssistantView (?modo=crear|consulta|analizar)
+ *  - `/crear-documento/:tipo`    -> DocumentBuilderView (manutencion | permiso-viaje | distribucion-bienes)
+ *  - `/boveda`                   -> VaultView
+ *  - `/shared/:token`            -> PublicSharedView (sin inicio de sesión)
  */
 
 import React, { useState } from 'react';
@@ -10,9 +14,11 @@ import { Navbar } from './components/Navbar';
 import { useVaultStorage } from './controllers/useVaultStorage';
 import { ACTORS } from './models/pilotData';
 import { CONNECTION_MODE } from './services/supabaseClient';
-import { EncryptedVaultView } from './views/EncryptedVaultView';
-import { LegalWorkspaceView } from './views/LegalWorkspaceView';
+import { AssistantView } from './views/AssistantView';
+import { DocumentBuilderView } from './views/DocumentBuilderView';
+import { HomeView } from './views/HomeView';
 import { PublicSharedView } from './views/PublicSharedView';
+import { VaultView } from './views/VaultView';
 
 const AuthenticatedShell: React.FC = () => {
   const [activeActorId, setActiveActorId] = useState<string>(ACTORS[0].id);
@@ -21,7 +27,7 @@ const AuthenticatedShell: React.FC = () => {
   const vaultController = useVaultStorage(activeActor.name);
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50">
+    <div className="flex min-h-screen flex-col bg-brand-white">
       <Navbar
         actors={ACTORS}
         activeActor={activeActor}
@@ -35,28 +41,42 @@ const AuthenticatedShell: React.FC = () => {
           <Route
             path="/"
             element={
-              <LegalWorkspaceView
-                activeActor={activeActor}
-                onSaveToVault={vaultController.saveSignedDocumentToVault}
-              />
-            }
-          />
-          <Route
-            path="/vault"
-            element={
-              <EncryptedVaultView
+              <HomeView
                 activeActor={activeActor}
                 vaultController={vaultController}
               />
             }
           />
+          <Route
+            path="/asistente"
+            element={<AssistantView activeActor={activeActor} />}
+          />
+          <Route
+            path="/crear-documento/:tipo"
+            element={
+              <DocumentBuilderView
+                activeActor={activeActor}
+                vaultController={vaultController}
+              />
+            }
+          />
+          <Route
+            path="/boveda"
+            element={
+              <VaultView
+                activeActor={activeActor}
+                vaultController={vaultController}
+              />
+            }
+          />
+          <Route path="/vault" element={<Navigate to="/boveda" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </div>
 
-      <footer className="border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-500">
-        CoParenta · Desarrollado por <strong>CobraTEK</strong> · Custodia Documental Cifrada
-        AES-256 / TLS 1.3 · Accesibilidad WCAG 2.1 AA
+      <footer className="border-t border-brand-silver bg-brand-white py-4 text-center text-xs text-brand-steel">
+        CoParenta by <strong className="text-brand-pine">CobraTEK</strong> · Cuentas claras
+        forjan familias · Custodia Cifrada AES-256 / TLS 1.3 · WCAG 2.1 AA
       </footer>
     </div>
   );
@@ -66,9 +86,7 @@ export function App() {
   return (
     <HashRouter>
       <Routes>
-        {/* Ruta pública sin inicio de sesión para terceros / autoridades */}
         <Route path="/shared/:token" element={<PublicSharedView />} />
-        {/* Aplicación principal */}
         <Route path="/*" element={<AuthenticatedShell />} />
       </Routes>
     </HashRouter>

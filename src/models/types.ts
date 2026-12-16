@@ -1,6 +1,6 @@
 /**
- * CoParenta (CobraTEK) — Capa de Modelos (MVC)
- * Define las interfaces de dominio y contratos de datos desacoplados de la UI.
+ * CoParenta by CobraTEK — Capa de Modelos (MVC)
+ * Contratos TypeScript de dominio completamente desacoplados de la UI.
  */
 
 export type UserRole = 'owner' | 'editor' | 'viewer';
@@ -8,6 +8,7 @@ export type UserRole = 'owner' | 'editor' | 'viewer';
 export interface ActorProfile {
   id: string;
   name: string;
+  firstName: string;
   label: string;
   roleTitle: string;
   role: UserRole;
@@ -18,23 +19,30 @@ export interface ActorProfile {
   canRevokeLinks: boolean;
 }
 
-export type LegalTemplateType = 'child_support' | 'parenting_plan' | 'travel_auth';
+export type LegalTemplateType = 'manutencion' | 'permiso-viaje' | 'distribucion-bienes';
 
 export interface LegalTemplate {
   id: string;
   type: LegalTemplateType;
   code: string;
   title: string;
+  shortTitle: string;
   subtitle: string;
   category: string;
   estimatedMinutes: number;
   description: string;
-  defaultVault: VaultName;
+  defaultVault: string;
   defaultFolder: string;
   fileSlug: string;
 }
 
-export type VaultName = 'CoParenta_Familia' | 'CoParenta_Patrimonio';
+export interface VaultItem {
+  id: string;
+  name: string;
+  folders: string[];
+  description: string;
+  created_at: string;
+}
 
 export interface DocumentItem {
   id: string;
@@ -45,16 +53,22 @@ export interface DocumentItem {
   file_size: string;
   version: string;
   status: string;
+  template_type?: LegalTemplateType | null;
+  form_data?: Record<string, unknown> | null;
   html_content: string | null;
   signature_data: string | null;
   hash_sha256: string | null;
   created_at: string;
 }
 
+export type ShareScope = 'document' | 'vault';
+
 export interface SharedLink {
   id: string;
   token: string;
-  document_id: string;
+  scope: ShareScope;
+  vault_name: string | null;
+  document_id: string | null;
   file_name: string;
   security_code: string;
   expires_at: string;
@@ -67,7 +81,7 @@ export interface SecurityMetadata {
   encryption: 'AES-256 Zero-Knowledge';
   timestamp: string;
   requestId: string;
-  protocol: 'CobraTEK-Vault-API/1.0';
+  protocol: 'CobraTEK-Vault-API/2.0';
 }
 
 export interface VaultApiResponse<T> {
@@ -83,7 +97,7 @@ export interface Collaborator {
   email: string;
   name: string;
   role: 'Viewer' | 'Editor';
-  vault: VaultName;
+  vault: string;
   invitedAt: string;
 }
 
@@ -114,21 +128,26 @@ export interface ProofAttachment {
   uploadedAt: string;
 }
 
+/**
+ * Formularios 100% vacíos al iniciar (cadenas vacías + placeholders orientativos).
+ */
 export interface ChildSupportFormData {
   custodialParentName: string;
-  custodialParentIncome: number;
+  custodialParentIncome: string;
   obligatedParentName: string;
-  obligatedParentIncome: number;
+  obligatedParentIncome: string;
   minorName: string;
-  minorAge: number;
-  schoolExpense: number;
-  healthInsuranceExpense: number;
+  minorAge: string;
+  schoolExpense: string;
+  healthInsuranceExpense: string;
   jurisdiction: string;
-  paymentDayOfMonth: number;
+  paymentDayOfMonth: string;
   paymentMethod: string;
+  additionalAgreements: string;
 }
 
 export interface ChildSupportCalculation {
+  hasIncomeData: boolean;
   totalIncome: number;
   custodialSharePercent: number;
   obligatedSharePercent: number;
@@ -137,20 +156,6 @@ export interface ChildSupportCalculation {
   totalMonthlyNeed: number;
   obligatedMonthlyQuota: number;
   custodialMonthlyQuota: number;
-}
-
-export interface ParentingPlanFormData {
-  custodialParentName: string;
-  nonCustodialParentName: string;
-  minorName: string;
-  jurisdiction: string;
-  effectiveDate: string;
-  legalCustodyType: string;
-  physicalCustodyType: string;
-  sharedCustodyDescription: string;
-  decisionMakingProtocol: string;
-  communicationChannel: string;
-  disputeResolutionMethod: string;
 }
 
 export interface TravelAuthFormData {
@@ -170,9 +175,55 @@ export interface TravelAuthFormData {
   medicalNotes: string;
 }
 
-export interface CoParentingAiQuestion {
+export interface AssetDistributionFormData {
+  partyAName: string;
+  partyBName: string;
+  jurisdiction: string;
+  effectiveDate: string;
+  realEstateValue: string;
+  financialAssetsValue: string;
+  vehiclesAndMovablesValue: string;
+  otherAssetsDescription: string;
+  mortgageDebtValue: string;
+  otherDebtsValue: string;
+  partyASharePercent: string;
+  adjudicationDescription: string;
+}
+
+export interface AssetDistributionCalculation {
+  hasValues: boolean;
+  totalAssets: number;
+  totalLiabilities: number;
+  netCommonEquity: number;
+  partyASharePercent: number;
+  partyBSharePercent: number;
+  partyAAmount: number;
+  partyBAmount: number;
+}
+
+export interface AiHelperQuestion {
   id: string;
   topic: string;
   question: string;
   suggestions: string[];
+}
+
+export type AssistantMode = 'crear' | 'consulta' | 'analizar';
+
+export interface AssistantActionCard {
+  label: string;
+  description: string;
+  route: string;
+  templateType: LegalTemplateType;
+}
+
+export interface AssistantMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  mode: AssistantMode;
+  text: string;
+  attachments?: ProofAttachment[];
+  actionCards?: AssistantActionCard[];
+  timestamp: string;
+  isStreaming?: boolean;
 }

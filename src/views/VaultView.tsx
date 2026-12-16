@@ -1,0 +1,810 @@
+/**
+ * CoParenta by CobraTEK — Vista: VaultView (Ruta `/boveda`)
+ * Bóveda Cifrada Zero-Knowledge (RF-N01 a RF-N06, RNF-01 a RNF-04):
+ *  - Desbloqueo con Clave Maestra (`CobraTek2026*`) y código MFA de 6 dígitos
+ *  - Autolock (30 min), bloqueo manual, insignias AES-256 / TLS 1.3 y Activity Log CSV
+ *  - Botón "+ Crear Nueva Bóveda" (además de CoParenta_Familia y CoParenta_Patrimonio)
+ *  - Subir archivos, renombrar (validando AAAA-MM_...), previsualizar PDF,
+ *    firmar documentos pendientes directamente en la bóveda y compartir
+ *    tanto un documento individual como una bóveda completa.
+ */
+
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  Check,
+  Clock,
+  Download,
+  Edit2,
+  Eye,
+  FileCheck2,
+  Folder,
+  FolderLock,
+  FolderPlus,
+  KeyRound,
+  Link2,
+  Lock,
+  PenTool,
+  Plus,
+  RefreshCw,
+  Share2,
+  ShieldAlert,
+  ShieldCheck,
+  Unlock,
+  Upload,
+} from 'lucide-react';
+import { DocumentViewerModal } from '../components/DocumentViewerModal';
+import { ShareDocumentModal, ShareTarget } from '../components/ShareDocumentModal';
+import { SignatureModal } from '../components/SignatureModal';
+import { useShareLinks } from '../controllers/useShareLinks';
+import { useSignature } from '../controllers/useSignature';
+import { useVaultStorage } from '../controllers/useVaultStorage';
+import { ActorProfile, DocumentItem } from '../models/types';
+
+interface VaultViewProps {
+  activeActor: ActorProfile;
+  vaultController: ReturnType<typeof useVaultStorage>;
+}
+
+export const VaultView: React.FC<VaultViewProps> = ({
+  activeActor,
+  vaultController,
+}) => {
+  const shareController = useShareLinks(vaultController.appendLog);
+  const signature = useSignature(activeActor.name, activeActor.roleTitle);
+
+  const [masterKeyInput, setMasterKeyInput] = useState('');
+  const [mfaInput, setMfaInput] = useState('');
+  const [viewingDoc, setViewingDoc] = useState<DocumentItem | null>(null);
+  const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null);
+  const [signingDoc, setSigningDoc] = useState<DocumentItem | null>(null);
+
+  // Creación de nueva bóveda personalizada
+  const [isCreatingVaultOpen, setIsCreatingVaultOpen] = useState(false);
+  const [newVaultName, setNewVaultName] = useState('');
+  const [newVaultFolder, setNewVaultFolder] = useState('General');
+  const [newVaultError, setNewVaultError] = useState<string | null>(null);
+
+  // Renombrado con validación CobraTEK
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
+  const [renameError, setRenameError] = useState<string | null>(null);
+
+  const [uploadStatus, setUploadStatus] = useState<string | null>(null);
+  const uploadInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (vaultController.isUnlocked) {
+      shareController.loadLinks();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vaultController.isUnlocked]);
+
+  const handleUnlockSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const ok = vaultController.unlockVault(masterKeyInput, mfaInput);
+    if (ok) {
+      setMasterKeyInput('');
+      setMfaInput('');
+    }
+  };
+
+  const handleCreateVaultSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setNewVaultError(null);
+    const res = await vaultController.createNewVault({
+      name: newVaultName,
+      folders: [newVaultFolder.trim() || 'General'],
+    });
+    if (res.ok) {
+      setNewVaultName('');
+      setNewVaultFolder('General');
+      setIsCreatingVaultOpen(false);
+    } else {
+      setNewVaultError(res.error || 'No se pudo crear la bóveda.');
+    }
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadStatus('Cifrando y transfiriendo archivo vía AES-256...');
+    const res = await vaultController.uploadLocalFileToVault(file);
+    e.target.value = '';
+    if (res.ok) {
+      setUploadStatus('Archivo cifrado y archivado conforme al Protocolo CobraTEK.');
+      window.setTimeout(() => setUploadStatus(null), 3500);
+    } else {
+      setUploadStatus(res.error || 'Error al subir archivo.');
+    }
+  };
+
+  const startRenaming = (doc: DocumentItem) => {
+    setRenamingId(doc.id);
+    setRenameDraft(doc.file_name);
+    setRenameError(null);
+  };
+
+  const submitRename = async (docId: string) => {
+    setRenameError(null);
+    const res = await vaultController.renameDocument(docId, renameDraft);
+    if (res.ok) {
+      setRenamingId(null);
+    } else {
+      setRenameError(res.error || 'Error al renombrar.');
+    }
+  };
+
+  const handleOpenSignInVault = (doc: DocumentItem) => {
+    setSigningDoc(doc);
+    signature.openSignatureModal(activeActor.name);
+  };
+
+  const handleConfirmVaultSignature = async (
+    drawnDataUrl: string | null,
+    isCanvasEmpty: boolean
+  ) => {
+    if (!signingDoc) return;
+    const payload = await signature.finalizeSignature({
+      documentHtml: signingDoc.html_content || signingDoc.file_name,
+      drawnDataUrl,
+      isCanvasEmpty,
+    });
+    if (payload) {
+      await vaultController.signExistingDocument(signingDoc, payload);
+      setSigningDoc(null);
+    }
+  };
+
+  const handleShareDocument = (doc: DocumentItem) => {
+    setShareTarget({
+      scope: 'document',
+      document: doc,
+      vaultName: doc.vault,
+      displayName: doc.file_name,
+    });
+    shareController.loadLinks({ documentId: doc.id });
+  };
+
+  const handleShareEntireVault = (vaultName: string) => {
+    setShareTarget({
+      scope: 'vault',
+      vaultName,
+      displayName: `Bóveda completa: ${vaultName}`,
+    });
+    shareController.loadLinks({ vaultName });
+  };
+
+  // =========================================================================
+  // PANTALLA DE DESBLOQUEO ZERO-KNOWLEDGE (RNF-01, RNF-03)
+  // =========================================================================
+  if (!vaultController.isUnlocked) {
+    return (
+      <main
+        className="mx-auto flex min-h-[75vh] max-w-xl items-center px-4 py-10 sm:px-6"
+        aria-label="Desbloqueo de Bóveda Cifrada Zero-Knowledge"
+      >
+        <section className="modular-card w-full p-6 shadow-sm sm:p-8">
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-brand-emerald/40 bg-brand-emerald/10 text-brand-pine">
+              <Lock className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <div>
+              <h1 className="font-title text-lg font-bold text-brand-pine">
+                Bóveda Cifrada CoParenta
+              </h1>
+              <p className="text-xs text-brand-steel">
+                Arquitectura Zero-Knowledge · Descifrado local en extremo del usuario
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full border border-brand-emerald/50 bg-brand-emerald/10 px-2.5 py-1 text-[11px] font-semibold text-brand-pine">
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              Cifrado AES-256
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full border border-brand-silver bg-brand-white px-2.5 py-1 text-[11px] font-semibold text-neutral-700">
+              Transporte TLS 1.3
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full border border-brand-silver bg-brand-white px-2.5 py-1 text-[11px] font-semibold text-brand-steel">
+              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+              Autolock 30 min
+            </span>
+          </div>
+
+          <form onSubmit={handleUnlockSubmit} className="mt-6 space-y-4">
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <label
+                  htmlFor="vault-master-key"
+                  className="text-xs font-semibold uppercase tracking-wider text-neutral-700"
+                >
+                  Clave Maestra de Bóveda
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMasterKeyInput(vaultController.demoMasterKeyHint);
+                    setMfaInput('482910');
+                  }}
+                  className="text-[11px] font-semibold text-brand-pine hover:underline"
+                >
+                  Autocompletar demo
+                </button>
+              </div>
+              <input
+                id="vault-master-key"
+                type="password"
+                required
+                value={masterKeyInput}
+                onChange={(e) => setMasterKeyInput(e.target.value)}
+                placeholder="Ingresa la Clave Maestra"
+                className="w-full rounded-xl border border-brand-silver bg-brand-white px-3.5 py-2.5 text-sm text-neutral-900 focus:border-brand-emerald"
+              />
+              <p className="mt-1.5 text-xs text-brand-steel">
+                Pista para demostración:{' '}
+                <code className="rounded bg-neutral-100 px-1.5 py-0.5 font-mono font-semibold text-neutral-900">
+                  {vaultController.demoMasterKeyHint}
+                </code>
+              </p>
+            </div>
+
+            <div>
+              <label
+                htmlFor="vault-mfa-code"
+                className="mb-1 block text-xs font-semibold uppercase tracking-wider text-neutral-700"
+              >
+                Código de Verificación MFA (6 dígitos)
+              </label>
+              <input
+                id="vault-mfa-code"
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                required
+                value={mfaInput}
+                onChange={(e) => setMfaInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="Ej. 482910"
+                className="w-full rounded-xl border border-brand-silver bg-brand-white px-3.5 py-2.5 font-mono text-sm tracking-[0.25em] text-neutral-900 focus:border-brand-emerald"
+              />
+              <p className="mt-1 text-[11px] text-brand-steel">
+                Para esta demostración, cualquier secuencia de 6 dígitos numéricos es válida.
+              </p>
+            </div>
+
+            {vaultController.unlockError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{vaultController.unlockError}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-pine px-4 py-3 text-sm font-semibold text-brand-white transition hover:bg-brand-emerald"
+            >
+              <Unlock className="h-4 w-4" aria-hidden="true" />
+              Desbloquear Bóveda Cifrada
+            </button>
+          </form>
+        </section>
+      </main>
+    );
+  }
+
+  // =========================================================================
+  // PANEL PRINCIPAL DE LA BÓVEDA DESBLOQUEADA
+  // =========================================================================
+  const activeExternalLinks = shareController.links.filter((l) => l.is_active);
+
+  return (
+    <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6" aria-label="Bóveda Cifrada CoParenta">
+      {/* Barra de controles criptográficos */}
+      <section
+        aria-label="Controles de seguridad de la bóveda"
+        className="modular-card mb-6 flex flex-wrap items-center justify-between gap-3 p-4"
+      >
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-emerald/50 bg-brand-emerald/10 px-3 py-1 text-xs font-semibold text-brand-pine">
+            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+            AES-256 / TLS 1.3
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-silver bg-brand-white px-3 py-1 text-xs font-medium text-neutral-700">
+            <Clock className="h-3.5 w-3.5 text-brand-emerald" aria-hidden="true" />
+            Autolock: <strong className="font-mono">{vaultController.autolockFormatted}</strong>
+          </span>
+          {vaultController.lastSecurityMeta && (
+            <span className="hidden font-mono text-[11px] text-brand-steel md:inline">
+              API: {vaultController.lastSecurityMeta.requestId}
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={vaultController.downloadActivityLog}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-brand-silver bg-brand-white px-3 py-1.5 text-xs font-semibold text-neutral-800 hover:border-brand-emerald hover:text-brand-pine"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            Descargar Activity Log ({vaultController.activityLog.length})
+          </button>
+          <button
+            type="button"
+            onClick={vaultController.lockVaultNow}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-pine px-3.5 py-1.5 text-xs font-semibold text-brand-white transition hover:bg-brand-emerald"
+          >
+            <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+            Bloquear bóveda ahora
+          </button>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* SIDEBAR: BÓVEDAS DINÁMICAS + CREAR NUEVA BÓVEDA */}
+        <aside aria-label="Estructura de bóvedas y carpetas" className="space-y-4 lg:col-span-3">
+          <div className="modular-card p-4">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="font-title text-xs font-bold uppercase tracking-wider text-brand-pine">
+                Bóvedas Cifradas
+              </h2>
+              {activeActor.canManageVault && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCreatingVaultOpen((prev) => !prev);
+                    setNewVaultError(null);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-brand-emerald bg-brand-emerald/10 px-2 py-1 text-[11px] font-semibold text-brand-pine hover:bg-brand-mint/30"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  Crear Nueva Bóveda
+                </button>
+              )}
+            </div>
+
+            {isCreatingVaultOpen && (
+              <form
+                onSubmit={handleCreateVaultSubmit}
+                className="mb-4 space-y-2 rounded-xl border border-brand-emerald/50 bg-neutral-50 p-3"
+              >
+                <label htmlFor="vault-create-name" className="block text-[11px] font-semibold text-neutral-700">
+                  Nombre de la nueva bóveda
+                </label>
+                <input
+                  id="vault-create-name"
+                  type="text"
+                  required
+                  value={newVaultName}
+                  onChange={(e) => setNewVaultName(e.target.value)}
+                  placeholder="Ej. CoParenta_Escolar"
+                  className="w-full rounded-lg border border-brand-silver bg-brand-white px-2.5 py-1.5 text-xs focus:border-brand-emerald"
+                />
+                <label htmlFor="vault-create-folder" className="block text-[11px] font-semibold text-neutral-700">
+                  Carpeta inicial
+                </label>
+                <input
+                  id="vault-create-folder"
+                  type="text"
+                  value={newVaultFolder}
+                  onChange={(e) => setNewVaultFolder(e.target.value)}
+                  placeholder="General"
+                  className="w-full rounded-lg border border-brand-silver bg-brand-white px-2.5 py-1.5 text-xs focus:border-brand-emerald"
+                />
+                {newVaultError && (
+                  <p className="text-[11px] text-rose-700">{newVaultError}</p>
+                )}
+                <div className="flex justify-end gap-1.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setIsCreatingVaultOpen(false)}
+                    className="rounded-lg border border-brand-silver bg-brand-white px-2.5 py-1 text-[11px] text-neutral-700"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-1 rounded-lg bg-brand-pine px-2.5 py-1 text-[11px] font-semibold text-brand-white hover:bg-brand-emerald"
+                  >
+                    <FolderPlus className="h-3 w-3" aria-hidden="true" />
+                    Crear
+                  </button>
+                </div>
+              </form>
+            )}
+
+            <div className="space-y-4">
+              {vaultController.vaults.map((vault) => {
+                const isSelectedVault = vaultController.selectedVault === vault.name;
+                return (
+                  <div key={vault.id}>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => vaultController.selectVaultAndFolder(vault.name)}
+                        className={`flex min-w-0 flex-1 items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-bold transition ${
+                          isSelectedVault
+                            ? 'bg-brand-pine text-brand-white'
+                            : 'text-neutral-800 hover:bg-brand-mint/20 hover:text-brand-pine'
+                        }`}
+                      >
+                        <FolderLock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{vault.name}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleShareEntireVault(vault.name)}
+                        title={`Compartir bóveda completa ${vault.name}`}
+                        aria-label={`Compartir bóveda completa ${vault.name}`}
+                        className="rounded-xl border border-brand-silver bg-brand-white p-2 text-brand-pine hover:border-brand-emerald hover:bg-brand-mint/20"
+                      >
+                        <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    <ul className="mt-1.5 space-y-1 pl-3">
+                      {vault.folders.map((folder) => {
+                        const isActive =
+                          isSelectedVault && vaultController.selectedFolder === folder;
+                        const count = vaultController.documents.filter(
+                          (d) => d.vault === vault.name && d.folder === folder
+                        ).length;
+                        return (
+                          <li key={folder}>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                vaultController.selectVaultAndFolder(vault.name, folder)
+                              }
+                              className={`flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-xs transition ${
+                                isActive
+                                  ? 'bg-brand-emerald/15 font-semibold text-brand-pine'
+                                  : 'text-neutral-700 hover:bg-neutral-50'
+                              }`}
+                            >
+                              <span className="inline-flex items-center gap-1.5 truncate">
+                                <Folder className="h-3.5 w-3.5 shrink-0 text-brand-emerald" aria-hidden="true" />
+                                <span className="truncate">{folder}</span>
+                              </span>
+                              <span className="rounded-full bg-neutral-100 px-1.5 py-0.5 text-[10px] font-semibold text-neutral-700">
+                                {count}
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="modular-card bg-neutral-50 p-4 text-xs text-brand-steel">
+            <p className="font-bold text-neutral-800">Protocolo CobraTEK</p>
+            <p className="mt-1 leading-relaxed">
+              Los expedientes custodiados requieren el prefijo cronológico{' '}
+              <code className="rounded bg-brand-white px-1 py-0.5 font-mono text-neutral-900">
+                AAAA-MM_
+              </code>{' '}
+              para garantizar trazabilidad probatoria.
+            </p>
+          </div>
+        </aside>
+
+        {/* ÁREA PRINCIPAL DE DOCUMENTOS Y ENLACES ACTIVOS */}
+        <section aria-label="Documentos custodiados" className="space-y-6 lg:col-span-9">
+          <div className="modular-card p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-brand-silver pb-4">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-widest text-brand-emerald">
+                  {vaultController.selectedVault} / {vaultController.selectedFolder}
+                </p>
+                <h1 className="font-title text-lg font-bold text-neutral-900">
+                  Expedientes Custodiados ({vaultController.filteredDocuments.length})
+                </h1>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleShareEntireVault(vaultController.selectedVault)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-brand-emerald bg-brand-emerald/10 px-3 py-2 text-xs font-semibold text-brand-pine hover:bg-brand-mint/30"
+                >
+                  <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Compartir Bóveda Completa
+                </button>
+                <button
+                  type="button"
+                  onClick={vaultController.loadDocuments}
+                  aria-label="Sincronizar documentos"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-xs font-semibold text-neutral-700 hover:border-brand-emerald"
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${vaultController.isLoadingDocs ? 'animate-spin' : ''}`}
+                    aria-hidden="true"
+                  />
+                  Sincronizar
+                </button>
+                <input
+                  ref={uploadInputRef}
+                  type="file"
+                  onChange={handleFileUpload}
+                  className="hidden"
+                  aria-label="Subir documento a la bóveda"
+                />
+                <button
+                  type="button"
+                  disabled={!activeActor.canManageVault}
+                  onClick={() => uploadInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand-pine px-3.5 py-2 text-xs font-semibold text-brand-white transition hover:bg-brand-emerald disabled:opacity-50"
+                >
+                  <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                  Subir archivo
+                </button>
+              </div>
+            </div>
+
+            {uploadStatus && (
+              <div className="mt-3 rounded-xl border border-brand-emerald/40 bg-brand-emerald/10 px-3 py-2 text-xs font-medium text-brand-pine">
+                {uploadStatus}
+              </div>
+            )}
+
+            {renameError && (
+              <div
+                role="alert"
+                className="mt-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{renameError}</span>
+              </div>
+            )}
+
+            <div className="mt-4 divide-y divide-brand-silver">
+              {vaultController.filteredDocuments.length === 0 ? (
+                <div className="py-12 text-center">
+                  <p className="text-sm font-semibold text-neutral-800">
+                    Esta carpeta está vacía y lista para almacenar expedientes
+                  </p>
+                  <p className="mt-1 text-xs text-brand-steel">
+                    Crea un documento desde el Inicio o sube un archivo cifrado directamente aquí.
+                  </p>
+                </div>
+              ) : (
+                vaultController.filteredDocuments.map((doc) => {
+                  const isSigned = doc.status === 'Firmado';
+                  return (
+                    <div
+                      key={doc.id}
+                      className="flex flex-col justify-between gap-3 py-3.5 sm:flex-row sm:items-center"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <FileCheck2
+                            className="h-4 w-4 shrink-0 text-brand-emerald"
+                            aria-hidden="true"
+                          />
+                          {renamingId === doc.id ? (
+                            <div className="flex flex-1 flex-wrap items-center gap-1.5">
+                              <label htmlFor={`rename-${doc.id}`} className="sr-only">
+                                Nuevo nombre de archivo
+                              </label>
+                              <input
+                                id={`rename-${doc.id}`}
+                                type="text"
+                                value={renameDraft}
+                                onChange={(e) => setRenameDraft(e.target.value)}
+                                className="min-w-[220px] flex-1 rounded-lg border border-brand-emerald px-2 py-1 font-mono text-xs text-neutral-900"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => submitRename(doc.id)}
+                                className="inline-flex items-center gap-1 rounded-lg bg-brand-pine px-2.5 py-1 text-xs font-semibold text-brand-white hover:bg-brand-emerald"
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                                Guardar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setRenamingId(null);
+                                  setRenameError(null);
+                                }}
+                                className="rounded-lg border border-brand-silver px-2 py-1 text-xs text-neutral-700"
+                              >
+                                Cancelar
+                              </button>
+                            </div>
+                          ) : (
+                            <p className="truncate text-sm font-semibold text-neutral-900">
+                              {doc.file_name}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-brand-steel">
+                          <span
+                            className={`rounded-full px-2 py-0.5 font-semibold ${
+                              isSigned
+                                ? 'bg-brand-emerald/15 text-brand-pine'
+                                : 'border border-brand-silver bg-neutral-50 text-brand-steel'
+                            }`}
+                          >
+                            {isSigned ? 'Firmado' : 'Borrador'}
+                          </span>
+                          <span className="rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-neutral-700">
+                            {doc.version}
+                          </span>
+                          <span>{doc.file_size}</span>
+                          {doc.hash_sha256 && (
+                            <span className="font-mono text-[10px]">
+                              SHA-256: {doc.hash_sha256.slice(0, 14)}...
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                        {!isSigned && activeActor.canSignDocuments && (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenSignInVault(doc)}
+                            className="inline-flex items-center gap-1 rounded-xl bg-brand-pine px-2.5 py-1.5 text-xs font-semibold text-brand-white hover:bg-brand-emerald"
+                          >
+                            <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
+                            Firmar
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => setViewingDoc(doc)}
+                          className="inline-flex items-center gap-1 rounded-xl border border-brand-silver bg-brand-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:border-brand-emerald hover:text-brand-pine"
+                        >
+                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                          Ver PDF
+                        </button>
+
+                        {activeActor.canManageVault && (
+                          <button
+                            type="button"
+                            onClick={() => startRenaming(doc)}
+                            className="inline-flex items-center gap-1 rounded-xl border border-brand-silver bg-brand-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:border-brand-emerald hover:text-brand-pine"
+                          >
+                            <Edit2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            Renombrar
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => handleShareDocument(doc)}
+                          className="inline-flex items-center gap-1 rounded-xl border border-brand-emerald bg-brand-emerald/10 px-2.5 py-1.5 text-xs font-semibold text-brand-pine hover:bg-brand-mint/30"
+                        >
+                          <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          Compartir
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          {/* Monitoreo y revocación inmediata de enlaces activos */}
+          <div className="modular-card p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Link2 className="h-4 w-4 text-brand-pine" aria-hidden="true" />
+                <h2 className="font-title text-sm font-bold text-neutral-900">
+                  Enlaces Probatorios Externos Activos ({activeExternalLinks.length})
+                </h2>
+              </div>
+              <span className="text-[11px] text-brand-steel">
+                Revocación en tiempo real mediante Supabase Realtime
+              </span>
+            </div>
+
+            {activeExternalLinks.length === 0 ? (
+              <p className="mt-3 text-xs text-brand-steel">
+                No existen enlaces externos activos. Usa el botón Compartir en un documento o en una
+                bóveda completa para generar uno.
+              </p>
+            ) : (
+              <div className="mt-3 space-y-2.5">
+                {activeExternalLinks.map((link) => (
+                  <div
+                    key={link.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-silver bg-neutral-50 px-4 py-3 text-xs"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full bg-brand-emerald/15 px-2 py-0.5 text-[10px] font-bold uppercase text-brand-pine">
+                          {link.scope === 'vault' ? 'Bóveda completa' : 'Documento'}
+                        </span>
+                        <p className="font-semibold text-neutral-900">{link.file_name}</p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3 text-[11px] text-brand-steel">
+                        <span className="inline-flex items-center gap-1">
+                          <KeyRound className="h-3 w-3 text-brand-pine" aria-hidden="true" />
+                          Código:{' '}
+                          <strong className="font-mono text-neutral-900">
+                            {link.security_code}
+                          </strong>
+                        </span>
+                        <span>Expira: {link.expires_at}</span>
+                        <a
+                          href={shareController.buildPublicUrl(link.token)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-semibold text-brand-pine underline"
+                        >
+                          Abrir enlace público
+                        </a>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => shareController.revokeLink(link.id)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
+                    >
+                      <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                      Revocar / Eliminar enlace
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+
+      <DocumentViewerModal document={viewingDoc} onClose={() => setViewingDoc(null)} />
+
+      <SignatureModal
+        isOpen={signature.isSignatureModalOpen}
+        documentTitle={signingDoc?.file_name}
+        actors={signature.actors}
+        selectedSignerId={signature.selectedSignerId}
+        signatureMode={signature.signatureMode}
+        typedName={signature.typedName}
+        error={signature.signatureError}
+        isFinalizing={signature.isFinalizing}
+        onSelectSigner={signature.selectSignerById}
+        onChangeMode={signature.setSignatureMode}
+        onChangeTypedName={signature.setTypedName}
+        onClose={() => {
+          signature.closeSignatureModal();
+          setSigningDoc(null);
+        }}
+        onConfirm={handleConfirmVaultSignature}
+      />
+
+      <ShareDocumentModal
+        target={shareTarget}
+        activeActor={activeActor}
+        collaborators={vaultController.collaborators}
+        links={shareController.links}
+        copiedId={shareController.copiedId}
+        isCreatingLink={shareController.isCreating}
+        onClose={() => {
+          setShareTarget(null);
+          shareController.loadLinks();
+        }}
+        onInviteCollaborator={vaultController.inviteCollaborator}
+        onRemoveCollaborator={vaultController.removeCollaborator}
+        onGenerateLink={shareController.generateLink}
+        onRevokeLink={shareController.revokeLink}
+        onCopy={shareController.copyToClipboard}
+        buildPublicUrl={shareController.buildPublicUrl}
+      />
+    </main>
+  );
+};

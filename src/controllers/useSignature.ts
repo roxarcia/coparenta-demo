@@ -1,8 +1,7 @@
 /**
- * CoParenta (CobraTEK) — Controlador: useSignature
- * Gestiona el modal de firma electrónica (RF-R09): selección de firmante,
- * dibujo a mano alzada en canvas o firma tipográfica manuscrita, sello UTC
- * y cálculo de integridad SHA-256.
+ * CoParenta by CobraTEK — Controlador: useSignature
+ * Gestiona el modal de firma electrónica (RF-R09) reutilizable desde el
+ * Constructor de Documentos, el Home ("Firmar ahora") y la Bóveda Cifrada.
  */
 
 import { useCallback, useState } from 'react';
@@ -18,7 +17,7 @@ function renderTypedSignatureToDataUrl(text: string): string {
   if (!ctx) return '';
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = '#0f172a';
+  ctx.fillStyle = '#1F2937';
   ctx.font = '600 44px "Dancing Script", "Brush Script MT", cursive';
   ctx.textBaseline = 'middle';
   ctx.fillText(text.trim(), 24, 74);
@@ -75,7 +74,7 @@ export function useSignature(defaultSignerName: string, defaultSignerRole: strin
       let imageDataUrl = '';
       if (signatureMode === 'draw') {
         if (params.isCanvasEmpty || !params.drawnDataUrl) {
-          setSignatureError('Dibuja tu firma en el recuadro antes de confirmar.');
+          setSignatureError('Traza tu firma en el recuadro antes de confirmar.');
           return null;
         }
         imageDataUrl = params.drawnDataUrl;

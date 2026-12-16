@@ -1,48 +1,208 @@
 /**
- * CoParenta (CobraTEK) — Controlador: useLegalAssistant
- * Encapsula la lógica del Asistente IA para:
- *  1) Cálculo y orientación de Manutención Infantil (con tope de 5 comprobantes,
- *     animación progresiva de 2.5s y streaming simulado de resultados).
- *  2) Asistente "Ayúdame a responder" de 5 preguntas para custodia física compartida.
+ * CoParenta by CobraTEK — Controlador: useLegalAssistant
+ * Gestiona:
+ *  1) Chat conversacional de AssistantView (/asistente) en modos crear, consulta y analizar
+ *     con carga de hasta 5 archivos, razonamiento progresivo y escritura en streaming.
+ *  2) Asistente "Ayúdame a responder" para campos descriptivos en DocumentBuilderView.
+ *
+ * Regla estricta: Cero emojis Unicode en mensajes, estados o cláusulas generadas.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { COPARENTING_AI_QUESTIONS } from '../models/pilotData';
+import { AI_HELPER_QUESTIONS_BY_TYPE } from '../models/pilotData';
 import {
-  ChildSupportCalculation,
-  ChildSupportFormData,
+  AssistantActionCard,
+  AssistantMessage,
+  AssistantMode,
+  LegalTemplateType,
   ProofAttachment,
 } from '../models/types';
-import { calculateChildSupport } from '../utils/documentExport';
 
 const MAX_ATTACHMENTS = 5;
 
-const THINKING_STEPS = [
-  'Analizando constancias de ingresos...',
-  'Verificando tabla de obligaciones de la jurisdicción...',
-  'Calculando proporción...',
+const REASONING_STEPS = [
+  'Analizando consulta...',
+  'Verificando criterios legales...',
+  'Redactando respuesta...',
 ];
 
-export function useLegalAssistant() {
+function inferActionCards(prompt: string, mode: AssistantMode): AssistantActionCard[] {
+  const lower = prompt.toLowerCase();
+  const cards: AssistantActionCard[] = [];
+
+  const matchesSupport =
+    /manutenci|aliment|colegio|cuota|ingreso|pens[ií][oó]n|gasto/.test(lower);
+  const matchesTravel =
+    /viaj|permiso|pasaporte|vuelo|aeropuerto|salida|vacacion|exterior/.test(lower);
+  const matchesAssets =
+    /bien|patrimoni|casa|vivienda|hipoteca|deuda|activo|pasivo|repart|liquidac/.test(lower);
+
+  if (matchesSupport || (!matchesTravel && !matchesAssets && mode === 'crear')) {
+    cards.push({
+      label: 'Manutención Infantil',
+      description: 'Cuestionario con cálculo proporcional de ingresos y gastos del menor.',
+      route: '/crear-documento/manutencion',
+      templateType: 'manutencion',
+    });
+  }
+  if (matchesTravel || (!matchesSupport && !matchesAssets && mode === 'crear')) {
+    cards.push({
+      label: 'Permiso de Viaje',
+      description: 'Autorización temporal verificable con itinerario y cláusula médica.',
+      route: '/crear-documento/permiso-viaje',
+      templateType: 'permiso-viaje',
+    });
+  }
+  if (matchesAssets || (!matchesSupport && !matchesTravel && mode === 'crear')) {
+    cards.push({
+      label: 'Distribución de Bienes',
+      description: 'Balance de activos, pasivos, patrimonio neto común y adjudicación.',
+      route: '/crear-documento/distribucion-bienes',
+      templateType: 'distribucion-bienes',
+    });
+  }
+
+  if (cards.length === 0) {
+    cards.push(
+      {
+        label: 'Manutención Infantil',
+        description: 'Formaliza el cálculo y cuota mensual alimentaria.',
+        route: '/crear-documento/manutencion',
+        templateType: 'manutencion',
+      },
+      {
+        label: 'Permiso de Viaje',
+        description: 'Genera una autorización temporal para traslado de menores.',
+        route: '/crear-documento/permiso-viaje',
+        templateType: 'permiso-viaje',
+      },
+      {
+        label: 'Distribución de Bienes',
+        description: 'Documenta el reparto de activos y pasivos comunes.',
+        route: '/crear-documento/distribucion-bienes',
+        templateType: 'distribucion-bienes',
+      }
+    );
+  }
+
+  return cards;
+}
+
+function buildAssistantResponse(
+  prompt: string,
+  mode: AssistantMode,
+  attachments: ProofAttachment[]
+): string {
+  const lower = prompt.toLowerCase();
+  const filesSummary =
+    attachments.length > 0
+      ? `Se han revisado ${attachments.length} archivo(s) adjunto(s): ${attachments
+          .map((a) => a.name)
+          .join(', ')}.\n\n`
+      : '';
+
+  if (mode === 'analizar') {
+    return (
+      `${filesSummary}` +
+      `INFORME DE ANÁLISIS DOCUMENTAL — COPARENTA IA\n\n` +
+      `1. Revisión de estructura y cláusulas:\n` +
+      `- Se verificó la coherencia entre obligaciones económicas, identificación de las partes y plazos de cumplimiento.\n` +
+      `- Recomendación prioritaria: incluir una cláusula expresa de revisión anual y respaldo verificable en la Bóveda Cifrada.\n\n` +
+      `2. Puntos de atención detectados:\n` +
+      `- Asegúrate de que todos los montos indiquen moneda exacta (USD) y fecha límite mensual de pago.\n` +
+      `- Para validez probatoria ante terceros o autoridades, formaliza el borrador con firma electrónica y sello SHA-256.\n\n` +
+      `3. Siguiente paso sugerido:\n` +
+      `Puedes abrir directamente cualquiera de los constructores guiados a continuación para generar una versión actualizada y lista para firma.`
+    );
+  }
+
+  if (mode === 'consulta') {
+    if (/manutenci|aliment|cuota|colegio/.test(lower)) {
+      return (
+        `${filesSummary}` +
+        `ORIENTACIÓN LEGAL FAMILIAR — MANUTENCIÓN INFANTIL\n\n` +
+        `1. Criterio de proporcionalidad:\n` +
+        `- La cuota alimentaria se calcula en función de la capacidad contributiva combinada de ambos progenitores y las necesidades ordinarias y extraordinarias del menor (educación, salud y vivienda).\n\n` +
+        `2. Documentación recomendada:\n` +
+        `- Constancias recientes de ingresos de ambas partes, recibos de colegiatura y póliza de seguro médico infantil.\n\n` +
+        `3. Formalización recomendada:\n` +
+        `- Utiliza el constructor de Manutención Infantil para calcular el porcentaje exacto en tiempo real, firmar electrónicamente y resguardar el acuerdo en tu Bóveda Cifrada.`
+      );
+    }
+
+    if (/viaj|permiso|pasaporte|salida/.test(lower)) {
+      return (
+        `${filesSummary}` +
+        `ORIENTACIÓN LEGAL FAMILIAR — PERMISO TEMPORAL DE VIAJE\n\n` +
+        `1. Requisitos esenciales del documento:\n` +
+        `- Identificación completa del menor y su pasaporte, datos del progenitor autorizante, datos del acompañante responsable, destino exacto y fechas cerradas de salida y retorno.\n\n` +
+        `2. Cláusula médica preventiva:\n` +
+        `- Es altamente recomendable incorporar autorización médica temporal de urgencia junto con un teléfono de contacto disponible 24/7.\n\n` +
+        `3. Verificación ante autoridades:\n` +
+        `- Una vez firmado y archivado en CoParenta, podrás emitir un enlace probatorio revocable con código de seguridad de 6 caracteres.`
+      );
+    }
+
+    if (/bien|patrimoni|casa|hipoteca|deuda|repart/.test(lower)) {
+      return (
+        `${filesSummary}` +
+        `ORIENTACIÓN LEGAL FAMILIAR — DISTRIBUCIÓN DE BIENES\n\n` +
+        `1. Determinación del patrimonio neto común:\n` +
+        `- Se consolidan primero todos los activos comunes (inmuebles, cuentas financieras, vehículos y muebles) y se deducen íntegramente los pasivos vigentes (hipotecas y deudas comunes).\n\n` +
+        `2. Regla de transparencia:\n` +
+        `- El convenio debe detallar los porcentajes de adjudicación, el tratamiento de pasivos y el plazo máximo de entrega o escrituración.\n\n` +
+        `3. Siguiente paso:\n` +
+        `- Inicia el constructor de Distribución de Bienes para obtener el balance automático en tiempo real.`
+      );
+    }
+
+    return (
+      `${filesSummary}` +
+      `ORIENTACIÓN LEGAL FAMILIAR — COPARENTA IA\n\n` +
+      `He analizado tu consulta: "${prompt.trim()}".\n\n` +
+      `1. Principio rector:\n` +
+      `- Todo acuerdo familiar debe redactarse con términos verificables, plazos concretos y foco prioritario en la estabilidad y el bienestar de los menores.\n\n` +
+      `2. Buenas prácticas en CoParenta:\n` +
+      `- Documenta los acuerdos por escrito, aplica firma electrónica con sello criptográfico SHA-256 y conserva las versiones bajo el Protocolo CobraTEK (AAAA-MM_Nombre_vX) en tu Bóveda Cifrada.\n\n` +
+      `3. Trámites relacionados:\n` +
+      `Selecciona una de las tarjetas inferiores para redactar el instrumento legal correspondiente.`
+    );
+  }
+
+  return (
+    `${filesSummary}` +
+    `ASISTENTE DE CREACIÓN DOCUMENTAL — COPARENTA IA\n\n` +
+    `He identificado el flujo recomendado para tu solicitud: "${prompt.trim()}".\n\n` +
+    `- Todos los formularios inician en blanco con guías contextuales para que ingreses tus datos reales.\n` +
+    `- La vista previa se actualiza y recalcula automáticamente mientras completas cada campo.\n` +
+    `- Al finalizar, podrás editar el texto enriquecido, exportar a PDF real, firmar electrónicamente y guardarlo en una bóveda existente o nueva.\n\n` +
+    `Haz clic en la tarjeta correspondiente para iniciar el documento:`
+  );
+}
+
+export function useLegalAssistant(initialMode: AssistantMode = 'consulta') {
+  const [mode, setMode] = useState<AssistantMode>(initialMode);
+  const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const [attachments, setAttachments] = useState<ProofAttachment[]>([]);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
 
-  const [isThinking, setIsThinking] = useState(false);
-  const [thinkingStepIndex, setThinkingStepIndex] = useState(0);
-  const [isStreaming, setIsStreaming] = useState(false);
-  const [streamedText, setStreamedText] = useState('');
-  const [analysisComplete, setAnalysisComplete] = useState(false);
-  const [lastCalculation, setLastCalculation] = useState<ChildSupportCalculation | null>(null);
+  const [isReasoning, setIsReasoning] = useState(false);
+  const [reasoningStepIndex, setReasoningStepIndex] = useState(0);
 
-  // Estado del asistente "Ayúdame a responder" (Plan de Crianza)
-  const [isCoParentingHelperOpen, setIsCoParentingHelperOpen] = useState(false);
+  // Estado del asistente "Ayúdame a responder" para DocumentBuilderView
+  const [isHelperOpen, setIsHelperOpen] = useState(false);
   const [isHelperThinking, setIsHelperThinking] = useState(false);
+  const [helperTemplateType, setHelperTemplateType] =
+    useState<LegalTemplateType>('manutencion');
   const [helperAnswers, setHelperAnswers] = useState<Record<string, string>>({});
 
   const timersRef = useRef<number[]>([]);
 
   const clearAllTimers = useCallback(() => {
-    timersRef.current.forEach((id) => window.clearTimeout(id));
+    timersRef.current.forEach((id) => {
+      window.clearTimeout(id);
+      window.clearInterval(id);
+    });
     timersRef.current = [];
   }, []);
 
@@ -50,7 +210,7 @@ export function useLegalAssistant() {
     return () => clearAllTimers();
   }, [clearAllTimers]);
 
-  const addProofAttachments = useCallback((files: FileList | null) => {
+  const addAttachments = useCallback((files: FileList | null) => {
     if (!files || files.length === 0) return;
     setAttachmentError(null);
 
@@ -58,39 +218,21 @@ export function useLegalAssistant() {
       const incoming = Array.from(files);
       if (prev.length + incoming.length > MAX_ATTACHMENTS) {
         setAttachmentError(
-          `Límite alcanzado: solo se permiten máximo ${MAX_ATTACHMENTS} comprobantes por consulta. Intento de carga rechazado (6to archivo o superior).`
+          `Límite máximo alcanzado: solo puedes adjuntar hasta ${MAX_ATTACHMENTS} archivos por consulta.`
         );
         return prev;
       }
-
       const mapped: ProofAttachment[] = incoming.map((file, idx) => ({
-        id: `proof-${Date.now()}-${idx}`,
+        id: `att-${Date.now()}-${idx}`,
         name: file.name,
-        sizeLabel: `${Math.max(12, Math.round(file.size / 1024))} KB`,
-        category: 'Comprobante adjunto',
-        uploadedAt: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
+        sizeLabel: `${Math.max(10, Math.round(file.size / 1024))} KB`,
+        category: 'Archivo adjunto',
+        uploadedAt: new Date().toLocaleTimeString('es-ES', {
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
       }));
       return [...prev, ...mapped];
-    });
-  }, []);
-
-  const addSimulatedProof = useCallback((name: string, category: string) => {
-    setAttachmentError(null);
-    setAttachments((prev) => {
-      if (prev.length >= MAX_ATTACHMENTS) {
-        setAttachmentError(
-          `Límite alcanzado: solo se permiten máximo ${MAX_ATTACHMENTS} comprobantes por consulta. No es posible adjuntar un 6to archivo.`
-        );
-        return prev;
-      }
-      const next: ProofAttachment = {
-        id: `sim-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        name,
-        sizeLabel: `${110 + Math.floor(Math.random() * 140)} KB`,
-        category,
-        uploadedAt: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
-      };
-      return [...prev, next];
     });
   }, []);
 
@@ -99,117 +241,104 @@ export function useLegalAssistant() {
     setAttachments((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
-  const loadPilotProofs = useCallback(() => {
-    setAttachmentError(null);
-    setAttachments([
-      {
-        id: 'pilot-1',
-        name: '2026-03_Constancia_Ingresos_CarlosMendoza.pdf',
-        sizeLabel: '184 KB',
-        category: 'Ingresos Custodio ($3,200.00)',
-        uploadedAt: 'Caso piloto',
-      },
-      {
-        id: 'pilot-2',
-        name: '2026-03_Recibo_Nomina_ValeriaRivas.pdf',
-        sizeLabel: '162 KB',
-        category: 'Ingresos Obligado ($2,100.00)',
-        uploadedAt: 'Caso piloto',
-      },
-      {
-        id: 'pilot-3',
-        name: '2026-03_Facturas_Colegio_y_SeguroMedico.pdf',
-        sizeLabel: '215 KB',
-        category: 'Gastos Menor ($570.00)',
-        uploadedAt: 'Caso piloto',
-      },
-    ]);
-  }, []);
+  const sendPrompt = useCallback(
+    (promptText: string, overrideMode?: AssistantMode) => {
+      const cleanPrompt = promptText.trim();
+      if (!cleanPrompt || isReasoning) return;
 
-  const runChildSupportAnalysis = useCallback(
-    (formData: ChildSupportFormData) => {
-      clearAllTimers();
-      const calc = calculateChildSupport(formData);
-      setLastCalculation(calc);
-      setIsThinking(true);
-      setThinkingStepIndex(0);
-      setIsStreaming(false);
-      setStreamedText('');
-      setAnalysisComplete(false);
+      const activeMode = overrideMode || mode;
+      const currentFiles = [...attachments];
+      const userMsg: AssistantMessage = {
+        id: `msg-user-${Date.now()}`,
+        role: 'user',
+        mode: activeMode,
+        text: cleanPrompt,
+        attachments: currentFiles.length > 0 ? currentFiles : undefined,
+        timestamp: new Date().toLocaleTimeString('es-ES', {
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+      };
 
-      // Estados progresivos durante 2.5 segundos
-      const t1 = window.setTimeout(() => setThinkingStepIndex(1), 850);
-      const t2 = window.setTimeout(() => setThinkingStepIndex(2), 1700);
+      setMessages((prev) => [...prev, userMsg]);
+      setAttachments([]);
+      setAttachmentError(null);
+      setIsReasoning(true);
+      setReasoningStepIndex(0);
 
-      const fullResponse = [
-        `DICTAMEN ORIENTATIVO DE MANUTENCIÓN INFANTIL — COPARENTA IA`,
-        `Menor beneficiario: ${formData.minorName} (${formData.minorAge} años) · ${formData.jurisdiction}`,
-        ``,
-        `1. Capacidad Contributiva Verificada:`,
-        `• ${formData.custodialParentName}: $${formData.custodialParentIncome.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD/mes (${calc.custodialSharePercent.toFixed(2)}%)`,
-        `• ${formData.obligatedParentName}: $${formData.obligatedParentIncome.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD/mes (${calc.obligatedSharePercent.toFixed(2)}%)`,
-        `• Ingreso familiar combinado: $${calc.totalIncome.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD/mes`,
-        ``,
-        `2. Desglose de Obligaciones Mensuales:`,
-        `• Obligación básica de tabla jurisdiccional: $${calc.baseObligation.toFixed(2)} USD`,
-        `• Gastos acreditados (Colegio $${formData.schoolExpense.toFixed(2)} + Seguro médico $${formData.healthInsuranceExpense.toFixed(2)}): $${calc.extraordinaryExpenses.toFixed(2)} USD`,
-        `• Total necesidad mensual consolidada: $${calc.baseObligation.toFixed(2)} + $${calc.extraordinaryExpenses.toFixed(2)} = $${calc.totalMonthlyNeed.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD`,
-        ``,
-        `3. Resultado Proporcional Sugerido:`,
-        `• Cuota mensual proporcional de ${formData.obligatedParentName} (${calc.obligatedSharePercent.toFixed(2)}%): $${calc.obligatedMonthlyQuota.toFixed(2)} USD/mes.`,
-        `• Aporte directo equivalente de ${formData.custodialParentName} (${calc.custodialSharePercent.toFixed(2)}%): $${calc.custodialMonthlyQuota.toFixed(2)} USD/mes.`,
-        ``,
-        `Recomendación: Ensambla el borrador formal del Acuerdo para revisión, firma electrónica certificada y resguardo en la Bóveda Cifrada.`,
-      ].join('\n');
+      const t1 = window.setTimeout(() => setReasoningStepIndex(1), 750);
+      const t2 = window.setTimeout(() => setReasoningStepIndex(2), 1500);
+
+      const fullText = buildAssistantResponse(cleanPrompt, activeMode, currentFiles);
+      const actionCards = inferActionCards(cleanPrompt, activeMode);
 
       const t3 = window.setTimeout(() => {
-        setIsThinking(false);
-        setIsStreaming(true);
+        setIsReasoning(false);
+        const assistantId = `msg-ai-${Date.now()}`;
+        const initialAiMsg: AssistantMessage = {
+          id: assistantId,
+          role: 'assistant',
+          mode: activeMode,
+          text: '',
+          actionCards: [],
+          timestamp: new Date().toLocaleTimeString('es-ES', {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+          isStreaming: true,
+        };
+        setMessages((prev) => [...prev, initialAiMsg]);
 
         let cursor = 0;
-        const stepChars = 14;
-        const streamInterval = window.setInterval(() => {
+        const stepChars = 16;
+        const intervalId = window.setInterval(() => {
           cursor += stepChars;
-          if (cursor >= fullResponse.length) {
-            setStreamedText(fullResponse);
-            setIsStreaming(false);
-            setAnalysisComplete(true);
-            window.clearInterval(streamInterval);
+          if (cursor >= fullText.length) {
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantId
+                  ? { ...m, text: fullText, actionCards, isStreaming: false }
+                  : m
+              )
+            );
+            window.clearInterval(intervalId);
           } else {
-            setStreamedText(fullResponse.slice(0, cursor));
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantId ? { ...m, text: fullText.slice(0, cursor) } : m
+              )
+            );
           }
-        }, 20);
-        timersRef.current.push(streamInterval);
-      }, 2500);
+        }, 18);
+        timersRef.current.push(intervalId);
+      }, 2200);
 
       timersRef.current.push(t1, t2, t3);
     },
-    [clearAllTimers]
+    [attachments, isReasoning, mode]
   );
 
-  // Abrir asistente "✨ Ayúdame a responder" con breve simulación de pensamiento
-  const openCoParentingHelper = useCallback(() => {
-    setIsCoParentingHelperOpen(true);
+  // Asistente "Ayúdame a responder" para cualquier documento
+  const openFieldHelper = useCallback((templateType: LegalTemplateType) => {
+    setHelperTemplateType(templateType);
+    setIsHelperOpen(true);
     setIsHelperThinking(true);
 
-    // Pre-seleccionar respuestas sugeridas por defecto si aún no hay respuestas
-    setHelperAnswers((prev) => {
-      if (Object.keys(prev).length > 0) return prev;
-      const initial: Record<string, string> = {};
-      COPARENTING_AI_QUESTIONS.forEach((q) => {
-        initial[q.id] = q.suggestions[0];
-      });
-      return initial;
+    const questions = AI_HELPER_QUESTIONS_BY_TYPE[templateType];
+    const defaults: Record<string, string> = {};
+    questions.forEach((q) => {
+      defaults[q.id] = q.suggestions[0];
     });
+    setHelperAnswers(defaults);
 
     const t = window.setTimeout(() => {
       setIsHelperThinking(false);
-    }, 900);
+    }, 800);
     timersRef.current.push(t);
   }, []);
 
-  const closeCoParentingHelper = useCallback(() => {
-    setIsCoParentingHelperOpen(false);
+  const closeFieldHelper = useCallback(() => {
+    setIsHelperOpen(false);
     setIsHelperThinking(false);
   }, []);
 
@@ -217,49 +346,34 @@ export function useLegalAssistant() {
     setHelperAnswers((prev) => ({ ...prev, [questionId]: value }));
   }, []);
 
-  const buildCoParentingClause = useCallback(
-    (minorName: string, custodialName: string, nonCustodialName: string): string => {
-      const weekdays = helperAnswers.weekdays || COPARENTING_AI_QUESTIONS[0].suggestions[0];
-      const weekends = helperAnswers.weekends || COPARENTING_AI_QUESTIONS[1].suggestions[0];
-      const holidays = helperAnswers.holidays || COPARENTING_AI_QUESTIONS[2].suggestions[0];
-      const transfers = helperAnswers.transfers || COPARENTING_AI_QUESTIONS[3].suggestions[0];
-      const specialDates = helperAnswers.special_dates || COPARENTING_AI_QUESTIONS[4].suggestions[0];
-
-      return [
-        `Las partes (${custodialName} y ${nonCustodialName}) acuerdan el siguiente régimen estructurado de custodia física compartida en beneficio del menor ${minorName}:`,
-        `1) Convivencia entre semana: ${weekdays}`,
-        `2) Régimen de fines de semana: ${weekends}`,
-        `3) Vacaciones y recesos escolares: ${holidays}`,
-        `4) Protocolo de traslados y entregas: ${transfers}`,
-        `5) Fechas especiales y festividades: ${specialDates}`,
-        `Cualquier modificación excepcional deberá notificarse con al menos 48 horas de antelación mediante el registro trazable de CoParenta.`,
-      ].join('\n');
-    },
-    [helperAnswers]
-  );
+  const composeHelperClause = useCallback((): string => {
+    const questions = AI_HELPER_QUESTIONS_BY_TYPE[helperTemplateType];
+    const lines = questions.map((q, idx) => {
+      const val = (helperAnswers[q.id] || q.suggestions[0]).trim();
+      return `${idx + 1}. ${q.topic}: ${val}`;
+    });
+    return lines.join('\n');
+  }, [helperAnswers, helperTemplateType]);
 
   return {
+    mode,
+    setMode,
+    messages,
     attachments,
     attachmentError,
     maxAttachments: MAX_ATTACHMENTS,
-    addProofAttachments,
-    addSimulatedProof,
+    addAttachments,
     removeAttachment,
-    loadPilotProofs,
-    isThinking,
-    thinkingStatus: THINKING_STEPS[thinkingStepIndex] || THINKING_STEPS[0],
-    isStreaming,
-    streamedText,
-    analysisComplete,
-    lastCalculation,
-    runChildSupportAnalysis,
-    isCoParentingHelperOpen,
+    isReasoning,
+    reasoningStatus: REASONING_STEPS[reasoningStepIndex] || REASONING_STEPS[0],
+    sendPrompt,
+    isHelperOpen,
     isHelperThinking,
+    helperQuestions: AI_HELPER_QUESTIONS_BY_TYPE[helperTemplateType],
     helperAnswers,
-    coParentingQuestions: COPARENTING_AI_QUESTIONS,
-    openCoParentingHelper,
-    closeCoParentingHelper,
+    openFieldHelper,
+    closeFieldHelper,
     setHelperAnswer,
-    buildCoParentingClause,
+    composeHelperClause,
   };
 }

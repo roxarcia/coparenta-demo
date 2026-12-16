@@ -1,21 +1,26 @@
 /**
- * CoParenta (CobraTEK) — Servicio de API Interna de Bóveda Cifrada
- * Simula una API REST segura sobre Supabase (tablas `coparenta_documents` y
- * `coparenta_shared_links`) con metadatos TLS 1.3 y AES-256 Zero-Knowledge,
- * precarga automática de documentos piloto y fallback transparente a localStorage.
+ * CoParenta by CobraTEK — Servicio de API Interna de Bóveda Cifrada
+ * Simula una API REST sobre Supabase (`coparenta_vaults`, `coparenta_documents`
+ * y `coparenta_shared_links`) con metadatos TLS 1.3 y AES-256 Zero-Knowledge,
+ * soporte de compartición por documento o bóveda completa y fallback a localStorage.
+ *
+ * Nota: Las tablas de documentos inician vacías (0 documentos precargados).
  */
 
-import { PILOT_DOCUMENTS } from '../models/pilotData';
+import { DEFAULT_VAULTS } from '../models/pilotData';
 import {
   DocumentItem,
   SecurityMetadata,
   SharedLink,
+  ShareScope,
   VaultApiResponse,
+  VaultItem,
 } from '../models/types';
 import { isSupabaseConfigured, supabase } from './supabaseClient';
 
-const LS_DOCS_KEY = 'coparenta_vault_documents_v1';
-const LS_LINKS_KEY = 'coparenta_vault_shared_links_v1';
+const LS_VAULTS_KEY = 'coparenta_vaults_v2';
+const LS_DOCS_KEY = 'coparenta_documents_v2';
+const LS_LINKS_KEY = 'coparenta_shared_links_v2';
 const REALTIME_BROADCAST_CHANNEL = 'coparenta_shared_links_realtime';
 
 function buildSecurityMeta(): SecurityMetadata {
@@ -25,7 +30,7 @@ function buildSecurityMeta(): SecurityMetadata {
     encryption: 'AES-256 Zero-Knowledge',
     timestamp: new Date().toISOString(),
     requestId: `CPV-${Date.now().toString(36).toUpperCase()}-${randomSuffix}`,
-    protocol: 'CobraTEK-Vault-API/1.0',
+    protocol: 'CobraTEK-Vault-API/2.0',
   };
 }
 
@@ -58,19 +63,32 @@ export function generateShareToken(): string {
   return token;
 }
 
+function readLocalVaults(): VaultItem[] {
+  try {
+    const raw = localStorage.getItem(LS_VAULTS_KEY);
+    if (!raw) {
+      const defaults: VaultItem[] = DEFAULT_VAULTS.map((v) => ({
+        ...v,
+        id: generateUuidFallback(),
+        created_at: new Date().toISOString(),
+      }));
+      localStorage.setItem(LS_VAULTS_KEY, JSON.stringify(defaults));
+      return defaults;
+    }
+    return JSON.parse(raw) as VaultItem[];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalVaults(vaults: VaultItem[]): void {
+  localStorage.setItem(LS_VAULTS_KEY, JSON.stringify(vaults));
+}
+
 function readLocalDocs(): DocumentItem[] {
   try {
     const raw = localStorage.getItem(LS_DOCS_KEY);
-    if (!raw) {
-      const seeded: DocumentItem[] = PILOT_DOCUMENTS.map((doc, idx) => ({
-        ...doc,
-        id: generateUuidFallback(),
-        created_at: new Date(Date.now() - (idx + 1) * 86400000).toISOString(),
-      }));
-      localStorage.setItem(LS_DOCS_KEY, JSON.stringify(seeded));
-      return seeded;
-    }
-    return JSON.parse(raw) as DocumentItem[];
+    return raw ? (JSON.parse(raw) as DocumentItem[]) : [];
   } catch {
     return [];
   }
@@ -99,8 +117,143 @@ function writeLocalLinks(links: SharedLink[]): void {
 }
 
 /**
- * Obtiene todos los documentos de la bóveda.
- * Si Supabase está activo y la tabla está vacía, precarga el caso piloto automáticamente.
+ * Obtiene el catálogo de bóvedas cifradas (`CoParenta_Familia`, `CoParenta_Patrimonio`
+ * y cualquier bóveda personalizada creada por el usuario).
+ */
+export async function fetchVaults(): Promise<VaultApiResponse<VaultItem[]>> {
+  const securityMeta = buildSecurityMeta();
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('coparenta_vaults')
+        .select('*')
+        .order('created_at', { ascending: true });
+
+      if (error) throw error;
+
+      if (!data || data.length === 0) {
+        const { data: seeded, error: seedError } = await supabase
+          .from('coparenta_vaults')
+          .upsert(DEFAULT_VAULTS, { onConflict: 'name' })
+          .select('*')
+          .order('created_at', { ascending: true });
+
+        if (seedError) throw seedError;
+        return {
+          ok: true,
+          data: (seeded as VaultItem[]) || [],
+          source: 'supabase',
+          securityMeta,
+        };
+      }
+
+      return {
+        ok: true,
+        data: data as VaultItem[],
+        source: 'supabase',
+        securityMeta,
+      };
+    } catch (err) {
+      console.warn('[CoParenta Vault API] Fallback a localStorage en fetchVaults:', err);
+    }
+  }
+
+  return {
+    ok: true,
+    data: readLocalVaults(),
+    source: 'localStorage',
+    securityMeta,
+  };
+}
+
+/**
+ * Crea una nueva bóveda cifrada personalizada.
+ */
+export async function createVault(params: {
+  name: string;
+  folders?: string[];
+  description?: string;
+}): Promise<VaultApiResponse<VaultItem>> {
+  const securityMeta = buildSecurityMeta();
+  const cleanName = params.name.trim().replace(/\s+/g, '_');
+
+  if (cleanName.length < 3) {
+    return {
+      ok: false,
+      data: null,
+      error: 'El nombre de la bóveda debe tener al menos 3 caracteres.',
+      source: isSupabaseConfigured ? 'supabase' : 'localStorage',
+      securityMeta,
+    };
+  }
+
+  const folders =
+    params.folders && params.folders.length > 0 ? params.folders : ['General'];
+  const payload = {
+    name: cleanName,
+    folders,
+    description:
+      params.description?.trim() || 'Bóveda personalizada cifrada AES-256 Zero-Knowledge.',
+  };
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('coparenta_vaults')
+        .insert([payload])
+        .select('*')
+        .single();
+
+      if (error) throw error;
+      return {
+        ok: true,
+        data: data as VaultItem,
+        source: 'supabase',
+        securityMeta,
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.toLowerCase().includes('duplicate') || msg.toLowerCase().includes('unique')) {
+        return {
+          ok: false,
+          data: null,
+          error: 'Ya existe una bóveda registrada con ese nombre.',
+          source: 'supabase',
+          securityMeta,
+        };
+      }
+      console.warn('[CoParenta Vault API] Fallback a localStorage en createVault:', err);
+    }
+  }
+
+  const current = readLocalVaults();
+  if (current.some((v) => v.name.toLowerCase() === cleanName.toLowerCase())) {
+    return {
+      ok: false,
+      data: null,
+      error: 'Ya existe una bóveda registrada con ese nombre.',
+      source: 'localStorage',
+      securityMeta,
+    };
+  }
+
+  const created: VaultItem = {
+    ...payload,
+    id: generateUuidFallback(),
+    created_at: new Date().toISOString(),
+  };
+  writeLocalVaults([...current, created]);
+  return {
+    ok: true,
+    data: created,
+    source: 'localStorage',
+    securityMeta,
+  };
+}
+
+/**
+ * Obtiene todos los documentos del usuario (sin precarga artificial: inicia en 0).
  */
 export async function fetchVaultDocuments(): Promise<VaultApiResponse<DocumentItem[]>> {
   const securityMeta = buildSecurityMeta();
@@ -114,30 +267,14 @@ export async function fetchVaultDocuments(): Promise<VaultApiResponse<DocumentIt
 
       if (error) throw error;
 
-      if (!data || data.length === 0) {
-        const { data: seeded, error: seedError } = await supabase
-          .from('coparenta_documents')
-          .insert(PILOT_DOCUMENTS)
-          .select('*')
-          .order('created_at', { ascending: false });
-
-        if (seedError) throw seedError;
-        return {
-          ok: true,
-          data: (seeded as DocumentItem[]) || [],
-          source: 'supabase',
-          securityMeta,
-        };
-      }
-
       return {
         ok: true,
-        data: data as DocumentItem[],
+        data: (data as DocumentItem[]) || [],
         source: 'supabase',
         securityMeta,
       };
     } catch (err) {
-      console.warn('[CoParenta Vault API] Fallback a localStorage:', err);
+      console.warn('[CoParenta Vault API] Fallback a localStorage en fetchVaultDocuments:', err);
     }
   }
 
@@ -150,7 +287,7 @@ export async function fetchVaultDocuments(): Promise<VaultApiResponse<DocumentIt
 }
 
 /**
- * Crea y almacena un nuevo documento cifrado en la bóveda.
+ * Inserta un nuevo documento en la bóveda elegida.
  */
 export async function createVaultDocument(
   payload: Omit<DocumentItem, 'id' | 'created_at'>
@@ -193,29 +330,19 @@ export async function createVaultDocument(
 }
 
 /**
- * Renombra un documento respetando el Protocolo CobraTEK (AAAA-MM_...).
+ * Actualiza un documento existente (firma directa desde Home/Bóveda, edición o cambio de versión).
  */
-export async function renameVaultDocument(
+export async function updateVaultDocument(
   id: string,
-  newFileName: string
+  patch: Partial<Omit<DocumentItem, 'id' | 'created_at'>>
 ): Promise<VaultApiResponse<DocumentItem>> {
   const securityMeta = buildSecurityMeta();
-
-  if (!/^\d{4}-\d{2}_/.test(newFileName)) {
-    return {
-      ok: false,
-      data: null,
-      error: 'El nombre debe seguir el Protocolo CobraTEK iniciando con AAAA-MM_ (ej. 2026-04_Acuerdo_v1.pdf).',
-      source: isSupabaseConfigured ? 'supabase' : 'localStorage',
-      securityMeta,
-    };
-  }
 
   if (isSupabaseConfigured && supabase) {
     try {
       const { data, error } = await supabase
         .from('coparenta_documents')
-        .update({ file_name: newFileName })
+        .update(patch)
         .eq('id', id)
         .select('*')
         .single();
@@ -228,7 +355,7 @@ export async function renameVaultDocument(
         securityMeta,
       };
     } catch (err) {
-      console.warn('[CoParenta Vault API] Error renombrando en Supabase, usando localStorage:', err);
+      console.warn('[CoParenta Vault API] Error actualizando en Supabase, usando localStorage:', err);
     }
   }
 
@@ -236,7 +363,7 @@ export async function renameVaultDocument(
   let updated: DocumentItem | null = null;
   const next = docs.map((d) => {
     if (d.id === id) {
-      updated = { ...d, file_name: newFileName };
+      updated = { ...d, ...patch };
       return updated;
     }
     return d;
@@ -253,11 +380,35 @@ export async function renameVaultDocument(
 }
 
 /**
- * Obtiene todos los enlaces externos compartidos (opcionalmente filtrados por documento).
+ * Renombra un documento respetando el Protocolo CobraTEK (`AAAA-MM_...`).
  */
-export async function fetchSharedLinks(
-  documentId?: string
-): Promise<VaultApiResponse<SharedLink[]>> {
+export async function renameVaultDocument(
+  id: string,
+  newFileName: string
+): Promise<VaultApiResponse<DocumentItem>> {
+  const securityMeta = buildSecurityMeta();
+
+  if (!/^\d{4}-\d{2}_/.test(newFileName.trim())) {
+    return {
+      ok: false,
+      data: null,
+      error:
+        'El nombre debe seguir el Protocolo CobraTEK iniciando con AAAA-MM_ (ejemplo: 2026-04_Acuerdo_v1.pdf).',
+      source: isSupabaseConfigured ? 'supabase' : 'localStorage',
+      securityMeta,
+    };
+  }
+
+  return updateVaultDocument(id, { file_name: newFileName.trim() });
+}
+
+/**
+ * Obtiene los enlaces compartidos (filtrados opcionalmente por documento o bóveda).
+ */
+export async function fetchSharedLinks(filter?: {
+  documentId?: string;
+  vaultName?: string;
+}): Promise<VaultApiResponse<SharedLink[]>> {
   const securityMeta = buildSecurityMeta();
 
   if (isSupabaseConfigured && supabase) {
@@ -267,16 +418,24 @@ export async function fetchSharedLinks(
         .select('*')
         .order('created_at', { ascending: false });
 
-      if (documentId) {
-        query = query.eq('document_id', documentId);
+      if (filter?.documentId) {
+        query = query.eq('document_id', filter.documentId);
+      }
+      if (filter?.vaultName) {
+        query = query.eq('scope', 'vault').eq('vault_name', filter.vaultName);
       }
 
       const { data, error } = await query;
       if (error) throw error;
 
+      const normalized = ((data as SharedLink[]) || []).map((row) => ({
+        ...row,
+        scope: (row.scope || 'document') as ShareScope,
+      }));
+
       return {
         ok: true,
-        data: (data as SharedLink[]) || [],
+        data: normalized,
         source: 'supabase',
         securityMeta,
       };
@@ -285,31 +444,38 @@ export async function fetchSharedLinks(
     }
   }
 
-  const allLinks = readLocalLinks();
-  const filtered = documentId
-    ? allLinks.filter((l) => l.document_id === documentId)
-    : allLinks;
+  let allLinks = readLocalLinks();
+  if (filter?.documentId) {
+    allLinks = allLinks.filter((l) => l.document_id === filter.documentId);
+  }
+  if (filter?.vaultName) {
+    allLinks = allLinks.filter((l) => l.scope === 'vault' && l.vault_name === filter.vaultName);
+  }
 
   return {
     ok: true,
-    data: filtered,
+    data: allLinks,
     source: 'localStorage',
     securityMeta,
   };
 }
 
 /**
- * Genera un enlace probatorio revocable con código de seguridad de 6 caracteres.
+ * Genera un enlace probatorio revocable para un documento individual o una bóveda completa.
  */
 export async function createSharedLink(params: {
-  documentId: string;
+  scope: ShareScope;
+  documentId?: string | null;
+  vaultName?: string | null;
   fileName: string;
   expiresAt: string;
 }): Promise<VaultApiResponse<SharedLink>> {
   const securityMeta = buildSecurityMeta();
   const payload = {
     token: generateShareToken(),
-    document_id: params.documentId,
+    scope: params.scope,
+    vault_name: params.vaultName || null,
+    document_id: params.scope === 'document' ? params.documentId || null : null,
     file_name: params.fileName,
     security_code: generateSecurityCode(6),
     expires_at: params.expiresAt,
@@ -352,11 +518,9 @@ export async function createSharedLink(params: {
 }
 
 /**
- * Revoca un enlace compartido actualizando `is_active = false` en tiempo real.
+ * Revoca un enlace compartido (`is_active = false`) con propagación en tiempo real.
  */
-export async function revokeSharedLink(
-  linkId: string
-): Promise<VaultApiResponse<SharedLink>> {
+export async function revokeSharedLink(linkId: string): Promise<VaultApiResponse<SharedLink>> {
   const securityMeta = buildSecurityMeta();
 
   if (isSupabaseConfigured && supabase) {
@@ -401,11 +565,17 @@ export async function revokeSharedLink(
 }
 
 /**
- * Consulta un enlace público por su token y recupera el expediente asociado.
+ * Recupera un enlace público por su token junto con el documento o los documentos de la bóveda.
  */
 export async function getSharedBundleByToken(
   token: string
-): Promise<VaultApiResponse<{ link: SharedLink; document: DocumentItem | null }>> {
+): Promise<
+  VaultApiResponse<{
+    link: SharedLink;
+    document: DocumentItem | null;
+    vaultDocuments: DocumentItem[];
+  }>
+> {
   const securityMeta = buildSecurityMeta();
 
   if (isSupabaseConfigured && supabase) {
@@ -427,18 +597,44 @@ export async function getSharedBundleByToken(
         };
       }
 
-      const typedLink = linkData as SharedLink;
-      const { data: docData } = await supabase
-        .from('coparenta_documents')
-        .select('*')
-        .eq('id', typedLink.document_id)
-        .maybeSingle();
+      const typedLink: SharedLink = {
+        ...(linkData as SharedLink),
+        scope: ((linkData as SharedLink).scope || 'document') as ShareScope,
+      };
+
+      if (typedLink.scope === 'vault' && typedLink.vault_name) {
+        const { data: vaultDocs } = await supabase
+          .from('coparenta_documents')
+          .select('*')
+          .eq('vault', typedLink.vault_name)
+          .order('created_at', { ascending: false });
+
+        return {
+          ok: true,
+          data: {
+            link: typedLink,
+            document: null,
+            vaultDocuments: (vaultDocs as DocumentItem[]) || [],
+          },
+          source: 'supabase',
+          securityMeta,
+        };
+      }
+
+      const { data: docData } = typedLink.document_id
+        ? await supabase
+            .from('coparenta_documents')
+            .select('*')
+            .eq('id', typedLink.document_id)
+            .maybeSingle()
+        : { data: null };
 
       return {
         ok: true,
         data: {
           link: typedLink,
           document: (docData as DocumentItem) || null,
+          vaultDocuments: docData ? [docData as DocumentItem] : [],
         },
         source: 'supabase',
         securityMeta,
@@ -458,20 +654,29 @@ export async function getSharedBundleByToken(
       securityMeta,
     };
   }
-  const doc = readLocalDocs().find((d) => d.id === link.document_id) || null;
 
+  const allDocs = readLocalDocs();
+  if (link.scope === 'vault' && link.vault_name) {
+    const vaultDocuments = allDocs.filter((d) => d.vault === link.vault_name);
+    return {
+      ok: true,
+      data: { link, document: null, vaultDocuments },
+      source: 'localStorage',
+      securityMeta,
+    };
+  }
+
+  const doc = allDocs.find((d) => d.id === link.document_id) || null;
   return {
     ok: true,
-    data: { link, document: doc },
+    data: { link, document: doc, vaultDocuments: doc ? [doc] : [] },
     source: 'localStorage',
     securityMeta,
   };
 }
 
 /**
- * Suscripción en tiempo real a cambios de revocación/eliminación de un enlace compartido.
- * Usa Supabase Realtime (postgres_changes) cuando está conectado, o BroadcastChannel +
- * storage events en modo resiliente local.
+ * Suscripción en tiempo real a cambios de revocación/eliminación en `coparenta_shared_links`.
  */
 export function subscribeToSharedLinkChanges(
   token: string,
@@ -504,7 +709,6 @@ export function subscribeToSharedLinkChanges(
     };
   }
 
-  // Fallback resiliente entre pestañas usando BroadcastChannel + storage event
   const handleLocalSync = () => {
     const found = readLocalLinks().find((l) => l.token === token) || null;
     onLinkChange(found);

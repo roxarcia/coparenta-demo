@@ -1,10 +1,7 @@
 /**
- * CoParenta (CobraTEK) — Componente: ShareDocumentModal
- * Compartición granular y enlaces probatorios revocables en tiempo real (RF-N06, RNF-04):
- *  - Pestaña 1: Colaboradores internos (Viewer / Editor)
- *  - Pestaña 2: Enlace Probatorio para Terceros / Autoridades con URL pública,
- *    fecha de expiración, Código de Seguridad de 6 caracteres y botón rojo
- *    "Revocar / Eliminar enlace" (actualiza is_active = false en Supabase).
+ * CoParenta by CobraTEK — Componente: ShareDocumentModal (RF-N06, RNF-04)
+ * Compartición granular y enlaces probatorios revocables tanto para un documento
+ * individual (`scope: 'document'`) como para una bóveda completa (`scope: 'vault'`).
  */
 
 import React, { useEffect, useState } from 'react';
@@ -12,6 +9,7 @@ import {
   Check,
   Copy,
   ExternalLink,
+  FolderLock,
   KeyRound,
   Link2,
   ShieldAlert,
@@ -20,26 +18,48 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { ActorProfile, Collaborator, DocumentItem, SharedLink } from '../models/types';
+import {
+  ActorProfile,
+  Collaborator,
+  DocumentItem,
+  SharedLink,
+  ShareScope,
+} from '../models/types';
+
+export interface ShareTarget {
+  scope: ShareScope;
+  document?: DocumentItem;
+  vaultName: string;
+  displayName: string;
+}
 
 interface ShareDocumentModalProps {
-  document: DocumentItem | null;
+  target: ShareTarget | null;
   activeActor: ActorProfile;
   collaborators: Collaborator[];
   links: SharedLink[];
   copiedId: string | null;
   isCreatingLink: boolean;
   onClose: () => void;
-  onInviteCollaborator: (email: string, role: 'Viewer' | 'Editor') => { ok: boolean; error?: string };
+  onInviteCollaborator: (
+    email: string,
+    role: 'Viewer' | 'Editor'
+  ) => { ok: boolean; error?: string };
   onRemoveCollaborator: (id: string) => void;
-  onGenerateLink: (documentId: string, fileName: string, expiresAt: string) => Promise<unknown>;
+  onGenerateLink: (params: {
+    scope: ShareScope;
+    documentId?: string | null;
+    vaultName?: string | null;
+    fileName: string;
+    expiresAt: string;
+  }) => Promise<unknown>;
   onRevokeLink: (linkId: string) => Promise<unknown>;
   onCopy: (text: string, markerId: string) => void;
   buildPublicUrl: (token: string) => string;
 }
 
 export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
-  document,
+  target,
   activeActor,
   collaborators,
   links,
@@ -56,27 +76,35 @@ export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
   const [activeTab, setActiveTab] = useState<'external' | 'collaborators'>('external');
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<'Viewer' | 'Editor'>('Viewer');
-  const [inviteFeedback, setInviteFeedback] = useState<{ type: 'ok' | 'err'; msg: string } | null>(
-    null
-  );
+  const [inviteFeedback, setInviteFeedback] = useState<{
+    type: 'ok' | 'err';
+    msg: string;
+  } | null>(null);
 
   const defaultExpiry = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
   const [expiresAt, setExpiresAt] = useState(defaultExpiry);
 
   useEffect(() => {
     setInviteFeedback(null);
-  }, [document]);
+  }, [target]);
 
-  if (!document) return null;
+  if (!target) return null;
 
-  const docLinks = links.filter((l) => l.document_id === document.id);
+  const filteredLinks = links.filter((l) =>
+    target.scope === 'vault'
+      ? l.scope === 'vault' && l.vault_name === target.vaultName
+      : l.scope !== 'vault' && l.document_id === target.document?.id
+  );
 
   const handleInviteSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const res = onInviteCollaborator(inviteEmail, inviteRole);
     if (res.ok) {
       setInviteEmail('');
-      setInviteFeedback({ type: 'ok', msg: 'Invitación registrada y acceso cifrado otorgado.' });
+      setInviteFeedback({
+        type: 'ok',
+        msg: 'Invitación registrada y acceso cifrado otorgado.',
+      });
     } else {
       setInviteFeedback({ type: 'err', msg: res.error || 'Error al invitar.' });
     }
@@ -84,39 +112,51 @@ export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-900/50 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="share-modal-title"
     >
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        {/* Cabecera */}
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-          <div>
-            <h2 id="share-modal-title" className="text-base font-bold text-slate-900">
-              Compartición Granular y Enlaces Probatorios
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500">{document.file_name}</p>
+      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-brand-silver bg-brand-white shadow-xl">
+        <div className="flex items-center justify-between border-b border-brand-silver px-6 py-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-brand-emerald/40 bg-brand-emerald/10 text-brand-pine">
+              {target.scope === 'vault' ? (
+                <FolderLock className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <Link2 className="h-5 w-5" aria-hidden="true" />
+              )}
+            </div>
+            <div>
+              <h2
+                id="share-modal-title"
+                className="font-title text-sm font-bold text-brand-pine"
+              >
+                {target.scope === 'vault'
+                  ? 'Compartir Bóveda Completa'
+                  : 'Compartir Documento Probatorio'}
+              </h2>
+              <p className="mt-0.5 text-xs text-brand-steel">{target.displayName}</p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Cerrar modal de compartición"
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-lg p-1.5 text-brand-steel hover:bg-neutral-100 hover:text-neutral-900"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* Pestañas */}
-        <div className="flex border-b border-slate-200 bg-slate-50 px-6 pt-3">
+        <div className="flex border-b border-brand-silver bg-neutral-50 px-6 pt-3">
           <button
             type="button"
             onClick={() => setActiveTab('collaborators')}
             className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition ${
               activeTab === 'collaborators'
-                ? 'border-slate-900 text-slate-900'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+                ? 'border-brand-pine text-brand-pine'
+                : 'border-transparent text-brand-steel hover:text-neutral-900'
             }`}
           >
             <Users className="h-4 w-4" aria-hidden="true" />
@@ -127,8 +167,8 @@ export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
             onClick={() => setActiveTab('external')}
             className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition ${
               activeTab === 'external'
-                ? 'border-slate-900 text-slate-900'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+                ? 'border-brand-pine text-brand-pine'
+                : 'border-transparent text-brand-steel hover:text-neutral-900'
             }`}
           >
             <Link2 className="h-4 w-4" aria-hidden="true" />
@@ -136,13 +176,15 @@ export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
           </button>
         </div>
 
-        {/* Contenido */}
         <div className="flex-1 overflow-y-auto p-6">
           {activeTab === 'collaborators' ? (
             <div className="space-y-5">
-              <form onSubmit={handleInviteSubmit} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-600">
-                  Invitar colaborador a la bóveda {document.vault}
+              <form
+                onSubmit={handleInviteSubmit}
+                className="rounded-xl border border-brand-silver bg-neutral-50 p-4"
+              >
+                <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-brand-steel">
+                  Invitar colaborador a la bóveda {target.vaultName}
                 </p>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
                   <div className="sm:col-span-6">
@@ -156,7 +198,7 @@ export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
                       value={inviteEmail}
                       onChange={(e) => setInviteEmail(e.target.value)}
                       placeholder="correo@dominio.com"
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                      className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-emerald"
                     />
                   </div>
                   <div className="sm:col-span-3">
@@ -167,17 +209,17 @@ export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
                       id="collab-role"
                       value={inviteRole}
                       onChange={(e) => setInviteRole(e.target.value as 'Viewer' | 'Editor')}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                      className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900"
                     >
-                      <option value="Viewer">Viewer (Lectura)</option>
-                      <option value="Editor">Editor (Edición)</option>
+                      <option value="Viewer">Viewer</option>
+                      <option value="Editor">Editor</option>
                     </select>
                   </div>
                   <div className="sm:col-span-3">
                     <button
                       type="submit"
                       disabled={!activeActor.canManageVault}
-                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-brand-pine px-3 py-2 text-xs font-semibold text-brand-white hover:bg-brand-emerald disabled:opacity-50"
                     >
                       <UserPlus className="h-4 w-4" aria-hidden="true" />
                       Invitar
@@ -187,7 +229,7 @@ export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
                 {inviteFeedback && (
                   <p
                     className={`mt-2 text-xs ${
-                      inviteFeedback.type === 'ok' ? 'text-emerald-700' : 'text-rose-700'
+                      inviteFeedback.type === 'ok' ? 'text-brand-pine' : 'text-rose-700'
                     }`}
                   >
                     {inviteFeedback.msg}
@@ -196,17 +238,17 @@ export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
               </form>
 
               <div className="space-y-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-brand-steel">
                   Accesos actuales ({collaborators.length})
                 </h3>
                 {collaborators.map((collab) => (
                   <div
                     key={collab.id}
-                    className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3"
+                    className="flex items-center justify-between rounded-xl border border-brand-silver bg-brand-white px-4 py-3"
                   >
                     <div>
-                      <p className="text-sm font-semibold text-slate-900">{collab.name}</p>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-sm font-semibold text-neutral-900">{collab.name}</p>
+                      <p className="text-xs text-brand-steel">
                         {collab.email} · Invitado el {collab.invitedAt}
                       </p>
                     </div>
@@ -214,8 +256,8 @@ export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                           collab.role === 'Editor'
-                            ? 'bg-blue-50 text-blue-700'
-                            : 'bg-slate-100 text-slate-700'
+                            ? 'bg-brand-emerald/15 text-brand-pine'
+                            : 'bg-neutral-100 text-neutral-700'
                         }`}
                       >
                         {collab.role}
@@ -225,7 +267,7 @@ export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
                           type="button"
                           onClick={() => onRemoveCollaborator(collab.id)}
                           aria-label={`Revocar acceso de ${collab.name}`}
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                          className="rounded-lg p-1.5 text-brand-steel hover:bg-rose-50 hover:text-rose-600"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -237,20 +279,22 @@ export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
             </div>
           ) : (
             <div className="space-y-5">
-              {/* Generador de enlace probatorio */}
-              <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-4">
-                <p className="text-xs font-semibold text-blue-950">
-                  Generar enlace probatorio verificable en tiempo real (Juzgados, Colegios o Migración)
+              <div className="rounded-xl border border-brand-emerald/40 bg-brand-emerald/10 p-4">
+                <p className="text-xs font-semibold text-brand-pine">
+                  {target.scope === 'vault'
+                    ? `Enlace externo para toda la bóveda "${target.vaultName}"`
+                    : 'Enlace probatorio verificable en tiempo real para terceros o autoridades'}
                 </p>
-                <p className="mt-1 text-xs text-blue-800/80">
-                  El tercero no necesita cuenta en CoParenta, pero requerirá el Código de Seguridad
-                  de 6 caracteres. Si revocas el enlace, su pantalla se bloqueará al instante.
+                <p className="mt-1 text-xs text-neutral-700">
+                  El destinatario no requiere cuenta en CoParenta, pero deberá ingresar el Código
+                  de Seguridad obligatorio de 6 caracteres. La revocación bloquea su vista al
+                  instante.
                 </p>
                 <div className="mt-3 flex flex-wrap items-end gap-3">
                   <div>
                     <label
                       htmlFor="share-expires-at"
-                      className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-600"
+                      className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-neutral-700"
                     >
                       Fecha de expiración
                     </label>
@@ -260,14 +304,22 @@ export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
                       value={expiresAt}
                       min={new Date().toISOString().slice(0, 10)}
                       onChange={(e) => setExpiresAt(e.target.value)}
-                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+                      className="rounded-xl border border-brand-silver bg-brand-white px-3 py-1.5 text-sm text-neutral-900"
                     />
                   </div>
                   <button
                     type="button"
                     disabled={isCreatingLink || !activeActor.canManageVault}
-                    onClick={() => onGenerateLink(document.id, document.file_name, expiresAt)}
-                    className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50"
+                    onClick={() =>
+                      onGenerateLink({
+                        scope: target.scope,
+                        documentId: target.document?.id || null,
+                        vaultName: target.vaultName,
+                        fileName: target.displayName,
+                        expiresAt,
+                      })
+                    }
+                    className="inline-flex items-center gap-2 rounded-xl bg-brand-pine px-4 py-2 text-xs font-semibold text-brand-white transition hover:bg-brand-emerald disabled:opacity-50"
                   >
                     <Link2 className="h-4 w-4" aria-hidden="true" />
                     {isCreatingLink ? 'Generando enlace...' : 'Crear Enlace Probatorio'}
@@ -275,26 +327,24 @@ export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
                 </div>
               </div>
 
-              {/* Listado de enlaces generados */}
               <div className="space-y-3">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Enlaces generados para este documento ({docLinks.length})
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-brand-steel">
+                  Enlaces generados ({filteredLinks.length})
                 </h3>
 
-                {docLinks.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">
-                    Aún no existen enlaces externos para este documento. Genera uno arriba para
-                    compartirlo de forma controlada.
+                {filteredLinks.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-brand-silver p-6 text-center text-xs text-brand-steel">
+                    No existen enlaces externos emitidos todavía para este recurso.
                   </p>
                 ) : (
-                  docLinks.map((item) => {
+                  filteredLinks.map((item) => {
                     const publicUrl = buildPublicUrl(item.token);
                     return (
                       <div
                         key={item.id}
                         className={`rounded-xl border p-4 ${
                           item.is_active
-                            ? 'border-slate-200 bg-white'
+                            ? 'border-brand-silver bg-brand-white'
                             : 'border-rose-200 bg-rose-50/40'
                         }`}
                       >
@@ -302,33 +352,32 @@ export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
                           <span
                             className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                               item.is_active
-                                ? 'bg-emerald-50 text-emerald-700'
+                                ? 'bg-brand-emerald/15 text-brand-pine'
                                 : 'bg-rose-100 text-rose-800'
                             }`}
                           >
                             {item.is_active ? 'Activo · En vivo' : 'Revocado'}
                           </span>
-                          <span className="text-xs text-slate-500">
-                            Expira: <strong>{item.expires_at}</strong>
+                          <span className="text-xs text-brand-steel">
+                            Expira: <strong className="text-neutral-800">{item.expires_at}</strong>
                           </span>
                         </div>
 
-                        {/* URL pública + copiar + abrir */}
                         <div className="mt-3 flex flex-wrap items-center gap-2">
                           <input
                             type="text"
                             readOnly
                             aria-label="Enlace público probatorio"
                             value={publicUrl}
-                            className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-700"
+                            className="min-w-0 flex-1 rounded-xl border border-brand-silver bg-neutral-50 px-2.5 py-1.5 font-mono text-xs text-neutral-700"
                           />
                           <button
                             type="button"
                             onClick={() => onCopy(publicUrl, `url-${item.id}`)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                            className="inline-flex items-center gap-1 rounded-xl border border-brand-silver bg-brand-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:border-brand-emerald"
                           >
                             {copiedId === `url-${item.id}` ? (
-                              <Check className="h-3.5 w-3.5 text-emerald-600" />
+                              <Check className="h-3.5 w-3.5 text-brand-pine" />
                             ) : (
                               <Copy className="h-3.5 w-3.5" />
                             )}
@@ -338,28 +387,27 @@ export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
                             href={publicUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100"
+                            className="inline-flex items-center gap-1 rounded-xl border border-brand-emerald bg-brand-emerald/10 px-2.5 py-1.5 text-xs font-semibold text-brand-pine hover:bg-brand-mint/30"
                           >
                             <ExternalLink className="h-3.5 w-3.5" />
-                            Probar
+                            Abrir
                           </a>
                         </div>
 
-                        {/* Código de Seguridad + Botón Rojo Revocar */}
-                        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-brand-silver/60 pt-3">
                           <div className="flex items-center gap-2">
-                            <KeyRound className="h-4 w-4 text-slate-500" aria-hidden="true" />
-                            <span className="text-xs text-slate-600">Código de Seguridad:</span>
-                            <code className="rounded bg-slate-900 px-2.5 py-1 font-mono text-sm font-bold tracking-widest text-white">
+                            <KeyRound className="h-4 w-4 text-brand-pine" aria-hidden="true" />
+                            <span className="text-xs text-brand-steel">Código de Seguridad:</span>
+                            <code className="rounded-lg bg-brand-pine px-2.5 py-1 font-mono text-sm font-bold tracking-widest text-brand-white">
                               {item.security_code}
                             </code>
                             <button
                               type="button"
                               onClick={() => onCopy(item.security_code, `code-${item.id}`)}
-                              className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                              className="inline-flex items-center gap-1 rounded-lg border border-brand-silver bg-brand-white px-2 py-1 text-[11px] font-medium text-neutral-700 hover:border-brand-emerald"
                             >
                               {copiedId === `code-${item.id}` ? (
-                                <Check className="h-3 w-3 text-emerald-600" />
+                                <Check className="h-3 w-3 text-brand-pine" />
                               ) : (
                                 <Copy className="h-3 w-3" />
                               )}
@@ -371,7 +419,7 @@ export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
                             <button
                               type="button"
                               onClick={() => onRevokeLink(item.id)}
-                              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-rose-700"
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
                             >
                               <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
                               Revocar / Eliminar enlace

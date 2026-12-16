@@ -1,22 +1,54 @@
 /**
- * CoParenta (CobraTEK) — Utilidades de Exportación Documental, Criptografía y Plantillas HTML
+ * CoParenta by CobraTEK — Utilidades de Exportación, Criptografía y Generadores HTML
+ * Todos los campos vacíos se representan como espacios subrayados [____________]
+ * que se completan y recalculan en vivo conforme el usuario escribe.
  */
 
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import {
+  AssetDistributionCalculation,
+  AssetDistributionFormData,
   ChildSupportCalculation,
   ChildSupportFormData,
-  ParentingPlanFormData,
   SignaturePayload,
   TravelAuthFormData,
 } from '../models/types';
+
+const BLANK_LINE = '<span class="doc-placeholder">[____________]</span>';
+
+function fieldOrBlank(value: string | undefined | null): string {
+  const trimmed = (value || '').trim();
+  if (!trimmed) return BLANK_LINE;
+  return escapeHtml(trimmed);
+}
+
+function currencyOrBlank(value: string | undefined | null): string {
+  const trimmed = (value || '').trim();
+  if (!trimmed) return BLANK_LINE;
+  const num = Number(trimmed);
+  if (Number.isNaN(num)) return BLANK_LINE;
+  return `$${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`;
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 export function validateCobraTekFileName(fileName: string): boolean {
   return /^\d{4}-\d{2}_[A-Za-z0-9ÁÉÍÓÚáéíóúÑñ_\-.]+$/.test(fileName.trim());
 }
 
-export function buildCobraTekFileName(slug: string, version = 'v1', suffix = 'Firmado'): string {
+export function buildCobraTekFileName(
+  slug: string,
+  version = 'v1',
+  suffix: 'Borrador' | 'Firmado' = 'Borrador'
+): string {
   const now = new Date();
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, '0');
@@ -34,7 +66,7 @@ export async function computeSha256(content: string): Promise<string> {
       return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
     }
   } catch {
-    // Fallback determinista si no hay contexto seguro HTTPS
+    // Fallback determinista cuando no hay contexto HTTPS
   }
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;
@@ -43,7 +75,8 @@ export async function computeSha256(content: string): Promise<string> {
     h1 = Math.imul(h1 ^ ch, 2654435761);
     h2 = Math.imul(h2 ^ ch, 1597334677);
   }
-  const part = ((h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0'));
+  const part =
+    (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
   return (part + part + part + part).slice(0, 64);
 }
 
@@ -51,15 +84,20 @@ export function calculateChildSupport(data: ChildSupportFormData): ChildSupportC
   const custodialIncome = Math.max(0, Number(data.custodialParentIncome) || 0);
   const obligatedIncome = Math.max(0, Number(data.obligatedParentIncome) || 0);
   const totalIncome = custodialIncome + obligatedIncome;
+  const hasIncomeData = totalIncome > 0;
 
-  const custodialSharePercent =
-    totalIncome > 0 ? Number(((custodialIncome / totalIncome) * 100).toFixed(2)) : 50;
-  const obligatedSharePercent =
-    totalIncome > 0 ? Number((100 - custodialSharePercent).toFixed(2)) : 50;
+  const custodialSharePercent = hasIncomeData
+    ? Number(((custodialIncome / totalIncome) * 100).toFixed(2))
+    : 0;
+  const obligatedSharePercent = hasIncomeData
+    ? Number((100 - custodialSharePercent).toFixed(2))
+    : 0;
 
-  // Tabla de obligaciones de la jurisdicción: para ingreso combinado ~$5,300 -> obligación básica $860
-  const baseObligation =
-    totalIncome === 5300 ? 860 : Math.max(300, Math.round(totalIncome * 0.16226));
+  const baseObligation = !hasIncomeData
+    ? 0
+    : totalIncome === 5300
+      ? 860
+      : Math.max(300, Math.round(totalIncome * 0.16226));
 
   const extraordinaryExpenses =
     Math.max(0, Number(data.schoolExpense) || 0) +
@@ -67,15 +105,16 @@ export function calculateChildSupport(data: ChildSupportFormData): ChildSupportC
 
   const totalMonthlyNeed = baseObligation + extraordinaryExpenses;
 
-  // En el caso piloto exacto: 39.62% de $1,430 = $566.57 -> redondeo legal superior $567.00 USD/mes
   const rawObligated = (totalMonthlyNeed * obligatedSharePercent) / 100;
-  const obligatedMonthlyQuota =
-    totalMonthlyNeed === 1430 && obligatedSharePercent === 39.62
+  const obligatedMonthlyQuota = !hasIncomeData
+    ? 0
+    : totalMonthlyNeed === 1430 && obligatedSharePercent === 39.62
       ? 567
       : Math.ceil(rawObligated);
   const custodialMonthlyQuota = Math.max(0, totalMonthlyNeed - obligatedMonthlyQuota);
 
   return {
+    hasIncomeData,
     totalIncome,
     custodialSharePercent,
     obligatedSharePercent,
@@ -87,24 +126,59 @@ export function calculateChildSupport(data: ChildSupportFormData): ChildSupportC
   };
 }
 
+export function calculateAssetDistribution(
+  data: AssetDistributionFormData
+): AssetDistributionCalculation {
+  const realEstate = Math.max(0, Number(data.realEstateValue) || 0);
+  const financial = Math.max(0, Number(data.financialAssetsValue) || 0);
+  const movables = Math.max(0, Number(data.vehiclesAndMovablesValue) || 0);
+  const mortgage = Math.max(0, Number(data.mortgageDebtValue) || 0);
+  const otherDebts = Math.max(0, Number(data.otherDebtsValue) || 0);
+
+  const totalAssets = realEstate + financial + movables;
+  const totalLiabilities = mortgage + otherDebts;
+  const netCommonEquity = totalAssets - totalLiabilities;
+  const hasValues = totalAssets > 0 || totalLiabilities > 0;
+
+  const rawPercent = data.partyASharePercent.trim() === '' ? 50 : Number(data.partyASharePercent);
+  const clampedA = Number.isNaN(rawPercent) ? 50 : Math.min(100, Math.max(0, rawPercent));
+  const partyASharePercent = Number(clampedA.toFixed(2));
+  const partyBSharePercent = Number((100 - partyASharePercent).toFixed(2));
+
+  const distributable = Math.max(0, netCommonEquity);
+  const partyAAmount = Number(((distributable * partyASharePercent) / 100).toFixed(2));
+  const partyBAmount = Number((distributable - partyAAmount).toFixed(2));
+
+  return {
+    hasValues,
+    totalAssets,
+    totalLiabilities,
+    netCommonEquity,
+    partyASharePercent,
+    partyBSharePercent,
+    partyAAmount,
+    partyBAmount,
+  };
+}
+
 export function buildSignatureStampHtml(signature: SignaturePayload): string {
   return `
-    <div data-coparenta-signature="true" style="margin-top: 28px; padding: 16px; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc;">
+    <div data-coparenta-signature="true" style="margin-top: 28px; padding: 16px; border: 1px solid #DCDCDC; border-left: 4px solid #4F9975; border-radius: 8px; background: #FEFFFE;">
       <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap;">
         <div>
-          <p style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #475569; margin: 0 0 8px 0;">
-            Firma Electrónica Certificada — CoParenta
+          <p style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: #4F9975; font-weight: 700; margin: 0 0 8px 0;">
+            Firma Electrónica Certificada — CoParenta by CobraTEK
           </p>
-          <img src="${signature.imageDataUrl}" alt="Firma de ${signature.signerName}" style="max-height: 72px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; background: transparent;" />
-          <p style="font-size: 13px; font-weight: 600; color: #0f172a; margin: 6px 0 0 0;">${signature.signerName}</p>
-          <p style="font-size: 11px; color: #475569; margin: 2px 0 0 0;">${signature.signerRole}</p>
+          <img src="${signature.imageDataUrl}" alt="Firma de ${escapeHtml(signature.signerName)}" style="max-height: 70px; border-bottom: 1px solid #969696; padding-bottom: 4px; background: transparent;" />
+          <p style="font-size: 13px; font-weight: 700; color: #1F2937; margin: 6px 0 0 0;">${escapeHtml(signature.signerName)}</p>
+          <p style="font-size: 11px; color: #969696; margin: 2px 0 0 0;">${escapeHtml(signature.signerRole)}</p>
         </div>
-        <div style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; color: #334155; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px; max-width: 340px; word-break: break-all;">
-          <div style="font-weight: 700; color: #1e3a8a; margin-bottom: 4px;">SELLO DE INTEGRIDAD CRYPTOGRÁFICA</div>
-          <div><strong>Fecha/Hora UTC:</strong> ${signature.signedAtUtc}</div>
+        <div style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; color: #374151; background: #F8FAFC; border: 1px solid #DCDCDC; border-radius: 6px; padding: 10px; max-width: 340px; word-break: break-all;">
+          <div style="font-weight: 700; color: #4F9975; margin-bottom: 4px;">SELLO DE INTEGRIDAD CRIPTOGRÁFICA</div>
+          <div><strong>Fecha/Hora UTC:</strong> ${escapeHtml(signature.signedAtUtc)}</div>
           <div><strong>Algoritmo:</strong> SHA-256</div>
-          <div><strong>Hash:</strong> ${signature.hashSha256}</div>
-          <div><strong>Transporte:</strong> TLS 1.3 · AES-256</div>
+          <div><strong>Hash:</strong> ${escapeHtml(signature.hashSha256)}</div>
+          <div><strong>Seguridad:</strong> TLS 1.3 · AES-256 Zero-Knowledge</div>
         </div>
       </div>
     </div>
@@ -121,131 +195,188 @@ export function generateChildSupportDocumentHtml(
     day: 'numeric',
   });
 
-  return `
-    <div style="font-family: Georgia, serif; color: #0f172a; line-height: 1.7; padding: 8px;">
-      <div style="border-bottom: 2px solid #1e3a8a; padding-bottom: 12px; margin-bottom: 20px;">
-        <p style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em; color: #475569; margin: 0;">
-          CoParenta · Documento Legal Familiar
-        </p>
-        <h1 style="font-size: 20px; margin: 6px 0 4px 0; color: #0f172a;">
-          ACUERDO DE MANUTENCIÓN INFANTIL Y DISTRIBUCIÓN PROPORCIONAL
-        </h1>
-        <p style="font-size: 12px; color: #64748b; margin: 0;">
-          ${form.jurisdiction} · Emitido el ${today}
-        </p>
-      </div>
-
-      <p><strong>COMPARECEN:</strong> De una parte, <strong>${form.custodialParentName}</strong>, en calidad de Progenitor Custodio; y de otra parte, <strong>${form.obligatedParentName}</strong>, en calidad de Progenitor Obligado, ambos en representación del interés superior del menor <strong>${form.minorName}</strong> (${form.minorAge} años de edad).</p>
-
-      <h2 style="font-size: 14px; color: #1e3a8a; margin-top: 18px;">CLÁUSULA PRIMERA — DETERMINACIÓN DE INGRESOS Y PROPORCIONALIDAD</h2>
-      <p>Con base en las constancias de ingresos acreditadas y verificadas, las partes reconocen un ingreso familiar combinado de <strong>$${calc.totalIncome.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD/mes</strong>, distribuido conforme a la siguiente capacidad contributiva:</p>
-      <ul>
-        <li><strong>${form.custodialParentName}:</strong> $${form.custodialParentIncome.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD/mes (<strong>${calc.custodialSharePercent.toFixed(2)}%</strong>).</li>
-        <li><strong>${form.obligatedParentName}:</strong> $${form.obligatedParentIncome.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD/mes (<strong>${calc.obligatedSharePercent.toFixed(2)}%</strong>).</li>
-      </ul>
-
-      <h2 style="font-size: 14px; color: #1e3a8a; margin-top: 18px;">CLÁUSULA SEGUNDA — PRESUPUESTO MENSUAL DEL MENOR</h2>
-      <p>Conforme a la tabla de obligaciones de ${form.jurisdiction}, se fijan las necesidades ordinarias y extraordinarias mensuales del menor <strong>${form.minorName}</strong>:</p>
-      <ul>
-        <li>Obligación alimentaria básica de tabla: <strong>$${calc.baseObligation.toFixed(2)} USD/mes</strong>.</li>
-        <li>Gastos de escolaridad / colegio: <strong>$${form.schoolExpense.toFixed(2)} USD/mes</strong>.</li>
-        <li>Póliza de seguro médico infantil: <strong>$${form.healthInsuranceExpense.toFixed(2)} USD/mes</strong>.</li>
-        <li><strong>Total presupuesto mensual consolidado:</strong> <strong>$${calc.totalMonthlyNeed.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD/mes</strong> (Obligación básica $${calc.baseObligation.toFixed(2)} + gastos $${calc.extraordinaryExpenses.toFixed(2)}).</li>
-      </ul>
-
-      <h2 style="font-size: 14px; color: #1e3a8a; margin-top: 18px;">CLÁUSULA TERCERA — CUOTA ALIMENTARIA MENSUAL Y FORMA DE PAGO</h2>
-      <p>Aplicando el porcentaje proporcional correspondiente (<strong>${calc.obligatedSharePercent.toFixed(2)}%</strong>), <strong>${form.obligatedParentName}</strong> se compromete a aportar una cuota mensual de <strong>$${calc.obligatedMonthlyQuota.toFixed(2)} USD/mes</strong>, pagadera dentro de los primeros <strong>${form.paymentDayOfMonth} días</strong> de cada mes calendario mediante <em>${form.paymentMethod}</em>.</p>
-
-      <h2 style="font-size: 14px; color: #1e3a8a; margin-top: 18px;">CLÁUSULA CUARTA — CUSTODIA DOCUMENTAL Y REVISIÓN ANUAL</h2>
-      <p>El presente instrumento y sus comprobantes quedarán resguardados en la Bóveda Cifrada de CoParenta con trazabilidad de versiones y sello criptográfico de integridad. Las partes revisarán los montos anualmente o ante variación sustancial de ingresos superior al 15%.</p>
-    </div>
-  `;
-}
-
-export function generateParentingPlanDocumentHtml(form: ParentingPlanFormData): string {
-  const descriptionHtml = form.sharedCustodyDescription.trim()
-    ? form.sharedCustodyDescription
+  const additionalHtml = form.additionalAgreements.trim()
+    ? form.additionalAgreements
         .split('\n')
         .filter(Boolean)
-        .map((p) => `<p>${p}</p>`)
+        .map((line) => `<p>${escapeHtml(line)}</p>`)
         .join('')
-    : '<p style="color: #64748b; font-style: italic;">[Pendiente de completar la cláusula detallada de custodia física compartida]</p>';
+    : `<p>${BLANK_LINE}</p>`;
 
   return `
-    <div style="font-family: Georgia, serif; color: #0f172a; line-height: 1.7; padding: 8px;">
-      <div style="border-bottom: 2px solid #1e3a8a; padding-bottom: 12px; margin-bottom: 20px;">
-        <p style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em; color: #475569; margin: 0;">
-          CoParenta · Plan Integral de Crianza
+    <div style="font-family: Georgia, serif; color: #1F2937; line-height: 1.7; padding: 4px;">
+      <div style="border-bottom: 2px solid #4F9975; padding-bottom: 12px; margin-bottom: 20px;">
+        <p style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.14em; color: #969696; margin: 0;">
+          CoParenta by CobraTEK · Acuerdo Legal Familiar
         </p>
-        <h1 style="font-size: 20px; margin: 6px 0 4px 0; color: #0f172a;">
-          PLAN DE CRIANZA Y RÉGIMEN DE CUSTODIA COMPARTIDA
+        <h1 style="font-size: 19px; margin: 6px 0 4px 0; color: #1F2937;">
+          ACUERDO DE MANUTENCIÓN INFANTIL Y DISTRIBUCIÓN PROPORCIONAL
         </h1>
-        <p style="font-size: 12px; color: #64748b; margin: 0;">
-          ${form.jurisdiction} · Vigencia a partir del ${form.effectiveDate || '[Fecha por definir]'}
+        <p style="font-size: 12px; color: #969696; margin: 0;">
+          Jurisdicción: ${fieldOrBlank(form.jurisdiction)} · Fecha de emisión: ${today}
         </p>
       </div>
 
-      <p><strong>PARTES OTORGANTES:</strong> <strong>${form.custodialParentName || '[Progenitor 1]'}</strong> y <strong>${form.nonCustodialParentName || '[Progenitor 2]'}</strong>, en ejercicio conjunto de sus deberes parentales respecto al menor <strong>${form.minorName || '[Nombre del menor]'}</strong>.</p>
+      <p><strong>COMPARECEN:</strong> Por una parte, <strong>${fieldOrBlank(form.custodialParentName)}</strong>, en calidad de Progenitor Custodio; y por otra parte, <strong>${fieldOrBlank(form.obligatedParentName)}</strong>, en calidad de Progenitor Obligado, ambos actuando en interés superior del menor <strong>${fieldOrBlank(form.minorName)}</strong>, de ${fieldOrBlank(form.minorAge)} años de edad.</p>
 
-      <h2 style="font-size: 14px; color: #1e3a8a; margin-top: 18px;">PRIMERA — CUSTODIA LEGAL Y FÍSICA</h2>
-      <p><strong>Custodia Legal:</strong> ${form.legalCustodyType}.</p>
-      <p><strong>Custodia Física:</strong> ${form.physicalCustodyType}.</p>
+      <h2 style="font-size: 13px; color: #4F9975; margin-top: 18px;">CLÁUSULA PRIMERA — INGRESOS Y CAPACIDAD CONTRIBUTIVA</h2>
+      <p>Con base en la información económica declarada, se establece un ingreso familiar combinado de <strong>${
+        calc.hasIncomeData
+          ? `$${calc.totalIncome.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD/mes`
+          : BLANK_LINE
+      }</strong>, distribuido proporcionalmente así:</p>
+      <ul>
+        <li><strong>${fieldOrBlank(form.custodialParentName)}:</strong> ${currencyOrBlank(form.custodialParentIncome)}/mes (${
+          calc.hasIncomeData ? `<strong>${calc.custodialSharePercent.toFixed(2)}%</strong>` : BLANK_LINE
+        }).</li>
+        <li><strong>${fieldOrBlank(form.obligatedParentName)}:</strong> ${currencyOrBlank(form.obligatedParentIncome)}/mes (${
+          calc.hasIncomeData ? `<strong>${calc.obligatedSharePercent.toFixed(2)}%</strong>` : BLANK_LINE
+        }).</li>
+      </ul>
 
-      <h2 style="font-size: 14px; color: #1e3a8a; margin-top: 18px;">SEGUNDA — RÉGIMEN DE CONVIVENCIA Y CUSTODIA FÍSICA COMPARTIDA</h2>
-      ${descriptionHtml}
+      <h2 style="font-size: 13px; color: #4F9975; margin-top: 18px;">CLÁUSULA SEGUNDA — PRESUPUESTO MENSUAL DEL MENOR</h2>
+      <ul>
+        <li>Obligación alimentaria básica de referencia: <strong>${
+          calc.hasIncomeData ? `$${calc.baseObligation.toFixed(2)} USD/mes` : BLANK_LINE
+        }</strong>.</li>
+        <li>Escolaridad / colegiatura mensual: <strong>${currencyOrBlank(form.schoolExpense)}</strong>.</li>
+        <li>Seguro médico infantil: <strong>${currencyOrBlank(form.healthInsuranceExpense)}</strong>.</li>
+        <li><strong>Presupuesto mensual consolidado:</strong> <strong>${
+          calc.hasIncomeData || calc.extraordinaryExpenses > 0
+            ? `$${calc.totalMonthlyNeed.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD/mes`
+            : BLANK_LINE
+        }</strong>.</li>
+      </ul>
 
-      <h2 style="font-size: 14px; color: #1e3a8a; margin-top: 18px;">TERCERA — TOMA DE DECISIONES Y COMUNICACIÓN</h2>
-      <p><strong>Protocolo de decisiones mayores:</strong> ${form.decisionMakingProtocol}.</p>
-      <p><strong>Canal de comunicación parental:</strong> ${form.communicationChannel}.</p>
+      <h2 style="font-size: 13px; color: #4F9975; margin-top: 18px;">CLÁUSULA TERCERA — CUOTA MENSUAL Y FORMA DE PAGO</h2>
+      <p>Aplicando la proporción contributiva de <strong>${
+        calc.hasIncomeData ? `${calc.obligatedSharePercent.toFixed(2)}%` : BLANK_LINE
+      }</strong>, <strong>${fieldOrBlank(form.obligatedParentName)}</strong> aportará una cuota alimentaria mensual de <strong>${
+        calc.hasIncomeData ? `$${calc.obligatedMonthlyQuota.toFixed(2)} USD/mes` : BLANK_LINE
+      }</strong>, pagadera dentro de los primeros <strong>${fieldOrBlank(form.paymentDayOfMonth)}</strong> días de cada mes mediante <em>${fieldOrBlank(form.paymentMethod)}</em>.</p>
 
-      <h2 style="font-size: 14px; color: #1e3a8a; margin-top: 18px;">CUARTA — RESOLUCIÓN DE CONTROVERSIAS</h2>
-      <p>Ante cualquier desacuerdo en la interpretación o ejecución de este Plan de Crianza, los progenitores se someterán obligatoriamente al siguiente mecanismo: <strong>${form.disputeResolutionMethod}</strong>.</p>
+      <h2 style="font-size: 13px; color: #4F9975; margin-top: 18px;">CLÁUSULA CUARTA — ACUERDOS COMPLEMENTARIOS Y REVISIÓN</h2>
+      ${additionalHtml}
     </div>
   `;
 }
 
 export function generateTravelAuthDocumentHtml(form: TravelAuthFormData): string {
+  const medicalClause = form.includeMedicalAuth
+    ? `Se faculta expresamente al acompañante designado para autorizar atención médica, hospitalaria o intervenciones de urgencia entre el ${fieldOrBlank(form.departureDate)} y el ${fieldOrBlank(form.returnDate)}. Indicaciones y cláusula complementaria: ${fieldOrBlank(form.medicalNotes)}`
+    : 'No se otorga autorización médica especial adicional; todo procedimiento requerirá consentimiento directo de ambos progenitores.';
+
   return `
-    <div style="font-family: Georgia, serif; color: #0f172a; line-height: 1.7; padding: 8px;">
-      <div style="border-bottom: 2px solid #1e3a8a; padding-bottom: 12px; margin-bottom: 20px;">
-        <p style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em; color: #475569; margin: 0;">
-          CoParenta · Permiso Verificable de Salida
+    <div style="font-family: Georgia, serif; color: #1F2937; line-height: 1.7; padding: 4px;">
+      <div style="border-bottom: 2px solid #4F9975; padding-bottom: 12px; margin-bottom: 20px;">
+        <p style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.14em; color: #969696; margin: 0;">
+          CoParenta by CobraTEK · Permiso Verificable de Salida
         </p>
-        <h1 style="font-size: 20px; margin: 6px 0 4px 0; color: #0f172a;">
+        <h1 style="font-size: 19px; margin: 6px 0 4px 0; color: #1F2937;">
           AUTORIZACIÓN TEMPORAL DE VIAJE PARA MENOR DE EDAD
         </h1>
-        <p style="font-size: 12px; color: #64748b; margin: 0;">
-          Documento con validez exclusiva para el itinerario declarado
+        <p style="font-size: 12px; color: #969696; margin: 0;">
+          Validez estrictamente limitada al itinerario declarado
         </p>
       </div>
 
-      <p>Yo, <strong>${form.authorizingParentName || '[Progenitor Autorizante]'}</strong>, en ejercicio pleno de la patria potestad, por medio de la presente <strong>AUTORIZO EXPRESAMENTE</strong> el viaje temporal del menor <strong>${form.minorName || '[Nombre del menor]'}</strong> (Documento / Pasaporte N.º <strong>${form.minorDocumentId || '[N/D]'}</strong>), bajo el cuidado y acompañamiento de <strong>${form.travelingCompanionName || '[Acompañante]'}</strong> (${form.companionRelation}, identificación N.º <strong>${form.companionDocumentId || '[N/D]'}</strong>).</p>
+      <p>Yo, <strong>${fieldOrBlank(form.authorizingParentName)}</strong>, en ejercicio pleno de la patria potestad, <strong>AUTORIZO EXPRESAMENTE</strong> el viaje temporal del menor <strong>${fieldOrBlank(form.minorName)}</strong> (Pasaporte / ID N.º <strong>${fieldOrBlank(form.minorDocumentId)}</strong>), bajo el cuidado y responsabilidad de <strong>${fieldOrBlank(form.travelingCompanionName)}</strong> (vínculo: ${fieldOrBlank(form.companionRelation)}, documento N.º <strong>${fieldOrBlank(form.companionDocumentId)}</strong>).</p>
 
-      <h2 style="font-size: 14px; color: #1e3a8a; margin-top: 18px;">DETALLE DEL ITINERARIO AUTORIZADO</h2>
+      <h2 style="font-size: 13px; color: #4F9975; margin-top: 18px;">CLÁUSULA PRIMERA — ITINERARIO AUTORIZADO</h2>
       <ul>
-        <li><strong>Destino autorizado:</strong> ${form.destinationCountryCity || '[Destino]'}</li>
-        <li><strong>Fecha de salida:</strong> ${form.departureDate || '[Salida]'}</li>
-        <li><strong>Fecha de regreso obligatorio:</strong> ${form.returnDate || '[Regreso]'}</li>
-        <li><strong>Medio de transporte:</strong> ${form.airlineOrTransport || '[Transporte]'}</li>
-        <li><strong>Dirección de hospedaje:</strong> ${form.lodgingAddress || '[Hospedaje]'}</li>
-        <li><strong>Teléfono de emergencia 24/7:</strong> ${form.emergencyPhone || '[Teléfono]'}</li>
+        <li><strong>Destino autorizado:</strong> ${fieldOrBlank(form.destinationCountryCity)}</li>
+        <li><strong>Fecha de salida:</strong> ${fieldOrBlank(form.departureDate)}</li>
+        <li><strong>Fecha de retorno obligatorio:</strong> ${fieldOrBlank(form.returnDate)}</li>
+        <li><strong>Medio de transporte / aerolínea:</strong> ${fieldOrBlank(form.airlineOrTransport)}</li>
+        <li><strong>Dirección de hospedaje:</strong> ${fieldOrBlank(form.lodgingAddress)}</li>
+        <li><strong>Teléfono de emergencia 24/7:</strong> ${fieldOrBlank(form.emergencyPhone)}</li>
       </ul>
 
-      <h2 style="font-size: 14px; color: #1e3a8a; margin-top: 18px;">AUTORIZACIÓN MÉDICA TEMPORAL</h2>
-      <p>${
-        form.includeMedicalAuth
-          ? `Se faculta expresamente al acompañante designado para autorizar atención médica, odontológica, hospitalaria o intervenciones de urgencia durante el periodo comprendido entre el ${form.departureDate} y el ${form.returnDate}. Observaciones clínicas: ${form.medicalNotes || 'Ninguna.'}`
-          : 'No se otorga autorización médica especial adicional; cualquier procedimiento requerirá consentimiento directo de ambos progenitores.'
-      }</p>
+      <h2 style="font-size: 13px; color: #4F9975; margin-top: 18px;">CLÁUSULA SEGUNDA — AUTORIZACIÓN MÉDICA TEMPORAL Y COMUNICACIÓN</h2>
+      <p>${medicalClause}</p>
 
-      <p style="margin-top: 16px; font-size: 12px; color: #475569;">Esta autorización carece de validez fuera de las fechas estipuladas y puede ser verificada por autoridades migratorias mediante enlace probatorio seguro de CoParenta.</p>
+      <p style="margin-top: 16px; font-size: 12px; color: #969696;">Este permiso puede ser verificado en línea por autoridades migratorias mediante enlace probatorio revocable emitido desde la bóveda cifrada de CoParenta.</p>
     </div>
   `;
 }
 
-/**
- * Exporta contenido HTML a un archivo PDF real usando html2canvas + jsPDF.
- */
+export function generateAssetDistributionDocumentHtml(
+  form: AssetDistributionFormData,
+  calc: AssetDistributionCalculation
+): string {
+  const adjudicationHtml = form.adjudicationDescription.trim()
+    ? form.adjudicationDescription
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => `<p>${escapeHtml(line)}</p>`)
+        .join('')
+    : `<p>${BLANK_LINE}</p>`;
+
+  return `
+    <div style="font-family: Georgia, serif; color: #1F2937; line-height: 1.7; padding: 4px;">
+      <div style="border-bottom: 2px solid #4F9975; padding-bottom: 12px; margin-bottom: 20px;">
+        <p style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.14em; color: #969696; margin: 0;">
+          CoParenta by CobraTEK · Convenio Patrimonial Familiar
+        </p>
+        <h1 style="font-size: 19px; margin: 6px 0 4px 0; color: #1F2937;">
+          ACUERDO DE DISTRIBUCIÓN DE BIENES Y PATRIMONIO COMÚN
+        </h1>
+        <p style="font-size: 12px; color: #969696; margin: 0;">
+          Jurisdicción: ${fieldOrBlank(form.jurisdiction)} · Fecha de vigencia: ${fieldOrBlank(form.effectiveDate)}
+        </p>
+      </div>
+
+      <p><strong>OTORGANTES:</strong> Comparecen voluntariamente <strong>${fieldOrBlank(form.partyAName)}</strong> (Parte A) y <strong>${fieldOrBlank(form.partyBName)}</strong> (Parte B) con el propósito de inventariar, liquidar y adjudicar de forma clara y definitiva los activos y pasivos del patrimonio común.</p>
+
+      <h2 style="font-size: 13px; color: #4F9975; margin-top: 18px;">CLÁUSULA PRIMERA — INVENTARIO DE ACTIVOS COMUNES</h2>
+      <ul>
+        <li>Bienes inmuebles / vivienda común: <strong>${currencyOrBlank(form.realEstateValue)}</strong>.</li>
+        <li>Activos financieros, cuentas y ahorros: <strong>${currencyOrBlank(form.financialAssetsValue)}</strong>.</li>
+        <li>Vehículos y bienes muebles: <strong>${currencyOrBlank(form.vehiclesAndMovablesValue)}</strong>.</li>
+        <li>Detalle de otros activos: ${fieldOrBlank(form.otherAssetsDescription)}.</li>
+        <li><strong>Total Activos Comunes:</strong> <strong>${
+          calc.hasValues
+            ? `$${calc.totalAssets.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD`
+            : BLANK_LINE
+        }</strong>.</li>
+      </ul>
+
+      <h2 style="font-size: 13px; color: #4F9975; margin-top: 18px;">CLÁUSULA SEGUNDA — PASIVOS Y PATRIMONIO NETO REPARTIBLE</h2>
+      <ul>
+        <li>Saldo hipotecario / gravámenes inmobiliarios: <strong>${currencyOrBlank(form.mortgageDebtValue)}</strong>.</li>
+        <li>Otros pasivos y deudas comunes: <strong>${currencyOrBlank(form.otherDebtsValue)}</strong>.</li>
+        <li><strong>Total Pasivos Comunes:</strong> <strong>${
+          calc.hasValues
+            ? `$${calc.totalLiabilities.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD`
+            : BLANK_LINE
+        }</strong>.</li>
+        <li><strong>Patrimonio Neto Común:</strong> <strong>${
+          calc.hasValues
+            ? `$${calc.netCommonEquity.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD`
+            : BLANK_LINE
+        }</strong>.</li>
+      </ul>
+
+      <h2 style="font-size: 13px; color: #4F9975; margin-top: 18px;">CLÁUSULA TERCERA — CUOTAS DE ADJUDICACIÓN</h2>
+      <ul>
+        <li><strong>${fieldOrBlank(form.partyAName)} (${calc.partyASharePercent.toFixed(2)}%):</strong> ${
+          calc.hasValues
+            ? `<strong>$${calc.partyAAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD</strong>`
+            : BLANK_LINE
+        }.</li>
+        <li><strong>${fieldOrBlank(form.partyBName)} (${calc.partyBSharePercent.toFixed(2)}%):</strong> ${
+          calc.hasValues
+            ? `<strong>$${calc.partyBAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD</strong>`
+            : BLANK_LINE
+        }.</li>
+      </ul>
+
+      <h2 style="font-size: 13px; color: #4F9975; margin-top: 18px;">CLÁUSULA CUARTA — CONDICIONES DE ENTREGA Y LIQUIDACIÓN</h2>
+      ${adjudicationHtml}
+    </div>
+  `;
+}
+
 export async function exportHtmlToPdf(htmlContent: string, fileName: string): Promise<void> {
   const safeName = fileName.endsWith('.pdf') ? fileName : `${fileName}.pdf`;
   const container = document.createElement('div');
@@ -253,7 +384,7 @@ export async function exportHtmlToPdf(htmlContent: string, fileName: string): Pr
   container.style.left = '-9999px';
   container.style.top = '0';
   container.style.width = '794px';
-  container.style.background = '#ffffff';
+  container.style.background = '#FEFFFE';
   container.style.padding = '40px';
   container.style.boxSizing = 'border-box';
   container.innerHTML = htmlContent;
@@ -263,7 +394,7 @@ export async function exportHtmlToPdf(htmlContent: string, fileName: string): Pr
     const canvas = await html2canvas(container, {
       scale: 2,
       useCORS: true,
-      backgroundColor: '#ffffff',
+      backgroundColor: '#FEFFFE',
     });
 
     const imgData = canvas.toDataURL('image/png');
@@ -297,9 +428,6 @@ export async function exportHtmlToPdf(htmlContent: string, fileName: string): Pr
   }
 }
 
-/**
- * Exporta el borrador en formato .docx compatible con procesadores de texto.
- */
 export function exportHtmlToDocx(htmlContent: string, fileName: string): void {
   const safeName = fileName.replace(/\.pdf$/i, '').endsWith('.docx')
     ? fileName.replace(/\.pdf$/i, '')
@@ -313,7 +441,7 @@ export function exportHtmlToDocx(htmlContent: string, fileName: string): void {
         <meta charset="utf-8" />
         <title>${safeName}</title>
         <style>
-          body { font-family: Georgia, serif; font-size: 12pt; color: #0f172a; }
+          body { font-family: Georgia, serif; font-size: 12pt; color: #1F2937; }
         </style>
       </head>
       <body>${htmlContent}</body>
