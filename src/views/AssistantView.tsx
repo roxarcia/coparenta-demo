@@ -56,12 +56,12 @@ export const AssistantView: React.FC<AssistantViewProps> = ({ activeActor }) => 
   return (
     <main className="pb-10" aria-label="Asistente de consulta CoParenta">
       {/* Banner con degradado y destello */}
-      <section className="brand-banner-gradient px-5 pb-12 pt-7 text-brand-white sm:px-8">
+      <section className="brand-banner-gradient px-5 pb-14 pt-8 text-brand-white sm:px-8">
         <div className="mx-auto max-w-5xl">
-          <h1 className="hero-title-shadow font-title text-2xl font-bold text-brand-white sm:text-3xl">
+          <h1 className="hero-title-shadow font-title text-3xl font-extrabold text-brand-white sm:text-4xl">
             Asistente de Consulta Legal
           </h1>
-          <p className="mt-1.5 text-sm text-white/95 sm:text-base">
+          <p className="mt-2 text-base text-white/95 sm:text-lg">
             Hola, {activeActor.name}. Cuéntame tu situación con tus palabras y te oriento paso a
             paso.
           </p>

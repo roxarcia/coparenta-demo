@@ -23,12 +23,21 @@ function fieldOrBlank(value: string | undefined | null): string {
   return escapeHtml(trimmed);
 }
 
-function currencyOrBlank(value: string | undefined | null): string {
-  const trimmed = (value || '').trim();
+export function formatMonetaryAmount(amount: number, currency?: string): string {
+  const formatted = amount.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  const code = (currency || '').trim();
+  return code ? `${formatted} ${escapeHtml(code)}` : formatted;
+}
+
+function currencyOrBlank(value: string | undefined | null, currency?: string): string {
+  const trimmed = (value || '').replace(/,/g, '').trim();
   if (!trimmed) return BLANK_LINE;
   const num = Number(trimmed);
   if (Number.isNaN(num)) return BLANK_LINE;
-  return `$${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`;
+  return formatMonetaryAmount(num, currency);
 }
 
 function escapeHtml(text: string): string {
@@ -195,6 +204,18 @@ export function generateChildSupportDocumentHtml(
     day: 'numeric',
   });
 
+  const currency = form.currency || '';
+  const proofs = Array.isArray(form.proofAttachments) ? form.proofAttachments : [];
+  const proofsHtml =
+    proofs.length > 0
+      ? `<ul>${proofs
+          .map(
+            (att) =>
+              `<li><strong>${escapeHtml(att.name)}</strong> (${escapeHtml(att.sizeLabel)})</li>`
+          )
+          .join('')}</ul>`
+      : `<p><em>Pendiente de adjuntar comprobantes de respaldo.</em></p>`;
+
   const additionalHtml = form.additionalAgreements.trim()
     ? form.additionalAgreements
         .split('\n')
@@ -205,57 +226,62 @@ export function generateChildSupportDocumentHtml(
 
   return `
     <div style="font-family: Georgia, serif; color: #1F2937; line-height: 1.7; padding: 4px;">
-      <div style="border-bottom: 2px solid #4F9975; padding-bottom: 12px; margin-bottom: 20px;">
-        <p style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.14em; color: #969696; margin: 0;">
-          CoParenta by CobraTEK · Acuerdo Legal Familiar
+      <div style="border-bottom: 2px solid #2E935D; padding-bottom: 12px; margin-bottom: 20px;">
+        <p style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.14em; color: #5B6861; margin: 0;">
+          CoParenta by CobraTEK · Documento Formal
         </p>
         <h1 style="font-size: 19px; margin: 6px 0 4px 0; color: #1F2937;">
           ACUERDO DE MANUTENCIÓN INFANTIL Y DISTRIBUCIÓN PROPORCIONAL
         </h1>
-        <p style="font-size: 12px; color: #969696; margin: 0;">
-          Jurisdicción: ${fieldOrBlank(form.jurisdiction)} · Fecha de emisión: ${today}
+        <p style="font-size: 12px; color: #5B6861; margin: 0;">
+          Jurisdicción: ${fieldOrBlank(form.jurisdiction)} · Fecha de emisión: ${today}${
+            currency ? ` · Moneda: ${escapeHtml(currency)}` : ''
+          }
         </p>
       </div>
 
       <p><strong>COMPARECEN:</strong> Por una parte, <strong>${fieldOrBlank(form.custodialParentName)}</strong>, en calidad de Progenitor Custodio; y por otra parte, <strong>${fieldOrBlank(form.obligatedParentName)}</strong>, en calidad de Progenitor Obligado, ambos actuando en interés superior del menor <strong>${fieldOrBlank(form.minorName)}</strong>, de ${fieldOrBlank(form.minorAge)} años de edad.</p>
 
-      <h2 style="font-size: 13px; color: #4F9975; margin-top: 18px;">CLÁUSULA PRIMERA — INGRESOS Y CAPACIDAD CONTRIBUTIVA</h2>
+      <h2 style="font-size: 13px; color: #2E935D; margin-top: 18px;">CLÁUSULA PRIMERA — INGRESOS Y CAPACIDAD CONTRIBUTIVA</h2>
       <p>Con base en la información económica declarada, se establece un ingreso familiar combinado de <strong>${
-        calc.hasIncomeData
-          ? `$${calc.totalIncome.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD/mes`
-          : BLANK_LINE
+        calc.hasIncomeData ? `${formatMonetaryAmount(calc.totalIncome, currency)}/mes` : BLANK_LINE
       }</strong>, distribuido proporcionalmente así:</p>
       <ul>
-        <li><strong>${fieldOrBlank(form.custodialParentName)}:</strong> ${currencyOrBlank(form.custodialParentIncome)}/mes (${
+        <li><strong>${fieldOrBlank(form.custodialParentName)}:</strong> ${currencyOrBlank(form.custodialParentIncome, currency)}/mes (${
           calc.hasIncomeData ? `<strong>${calc.custodialSharePercent.toFixed(2)}%</strong>` : BLANK_LINE
         }).</li>
-        <li><strong>${fieldOrBlank(form.obligatedParentName)}:</strong> ${currencyOrBlank(form.obligatedParentIncome)}/mes (${
+        <li><strong>${fieldOrBlank(form.obligatedParentName)}:</strong> ${currencyOrBlank(form.obligatedParentIncome, currency)}/mes (${
           calc.hasIncomeData ? `<strong>${calc.obligatedSharePercent.toFixed(2)}%</strong>` : BLANK_LINE
         }).</li>
       </ul>
 
-      <h2 style="font-size: 13px; color: #4F9975; margin-top: 18px;">CLÁUSULA SEGUNDA — PRESUPUESTO MENSUAL DEL MENOR</h2>
+      <h2 style="font-size: 13px; color: #2E935D; margin-top: 18px;">CLÁUSULA SEGUNDA — PRESUPUESTO MENSUAL DEL MENOR</h2>
       <ul>
         <li>Obligación alimentaria básica de referencia: <strong>${
-          calc.hasIncomeData ? `$${calc.baseObligation.toFixed(2)} USD/mes` : BLANK_LINE
+          calc.hasIncomeData ? `${formatMonetaryAmount(calc.baseObligation, currency)}/mes` : BLANK_LINE
         }</strong>.</li>
-        <li>Escolaridad / colegiatura mensual: <strong>${currencyOrBlank(form.schoolExpense)}</strong>.</li>
-        <li>Seguro médico infantil: <strong>${currencyOrBlank(form.healthInsuranceExpense)}</strong>.</li>
+        <li>Escolaridad / colegiatura mensual: <strong>${currencyOrBlank(form.schoolExpense, currency)}</strong>.</li>
+        <li>Seguro médico infantil: <strong>${currencyOrBlank(form.healthInsuranceExpense, currency)}</strong>.</li>
         <li><strong>Presupuesto mensual consolidado:</strong> <strong>${
           calc.hasIncomeData || calc.extraordinaryExpenses > 0
-            ? `$${calc.totalMonthlyNeed.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD/mes`
+            ? `${formatMonetaryAmount(calc.totalMonthlyNeed, currency)}/mes`
             : BLANK_LINE
         }</strong>.</li>
       </ul>
 
-      <h2 style="font-size: 13px; color: #4F9975; margin-top: 18px;">CLÁUSULA TERCERA — CUOTA MENSUAL Y FORMA DE PAGO</h2>
+      <h2 style="font-size: 13px; color: #2E935D; margin-top: 18px;">CLÁUSULA TERCERA — COMPROBANTES DE RESPALDO</h2>
+      ${proofsHtml}
+
+      <h2 style="font-size: 13px; color: #2E935D; margin-top: 18px;">CLÁUSULA CUARTA — CUOTA MENSUAL Y FORMA DE PAGO</h2>
       <p>Aplicando la proporción contributiva de <strong>${
         calc.hasIncomeData ? `${calc.obligatedSharePercent.toFixed(2)}%` : BLANK_LINE
       }</strong>, <strong>${fieldOrBlank(form.obligatedParentName)}</strong> aportará una cuota alimentaria mensual de <strong>${
-        calc.hasIncomeData ? `$${calc.obligatedMonthlyQuota.toFixed(2)} USD/mes` : BLANK_LINE
+        calc.hasIncomeData
+          ? `${formatMonetaryAmount(calc.obligatedMonthlyQuota, currency)}/mes`
+          : BLANK_LINE
       }</strong>, pagadera dentro de los primeros <strong>${fieldOrBlank(form.paymentDayOfMonth)}</strong> días de cada mes mediante <em>${fieldOrBlank(form.paymentMethod)}</em>.</p>
 
-      <h2 style="font-size: 13px; color: #4F9975; margin-top: 18px;">CLÁUSULA CUARTA — ACUERDOS COMPLEMENTARIOS Y REVISIÓN</h2>
+      <h2 style="font-size: 13px; color: #2E935D; margin-top: 18px;">CLÁUSULA QUINTA — ACUERDOS COMPLEMENTARIOS Y REVISIÓN</h2>
       ${additionalHtml}
     </div>
   `;
@@ -304,6 +330,7 @@ export function generateAssetDistributionDocumentHtml(
   form: AssetDistributionFormData,
   calc: AssetDistributionCalculation
 ): string {
+  const currency = form.currency || '';
   const adjudicationHtml = form.adjudicationDescription.trim()
     ? form.adjudicationDescription
         .split('\n')
@@ -314,64 +341,60 @@ export function generateAssetDistributionDocumentHtml(
 
   return `
     <div style="font-family: Georgia, serif; color: #1F2937; line-height: 1.7; padding: 4px;">
-      <div style="border-bottom: 2px solid #4F9975; padding-bottom: 12px; margin-bottom: 20px;">
-        <p style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.14em; color: #969696; margin: 0;">
-          CoParenta by CobraTEK · Convenio Patrimonial Familiar
+      <div style="border-bottom: 2px solid #2E935D; padding-bottom: 12px; margin-bottom: 20px;">
+        <p style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.14em; color: #5B6861; margin: 0;">
+          CoParenta by CobraTEK · Convenio Patrimonial
         </p>
         <h1 style="font-size: 19px; margin: 6px 0 4px 0; color: #1F2937;">
           ACUERDO DE DISTRIBUCIÓN DE BIENES Y PATRIMONIO COMÚN
         </h1>
-        <p style="font-size: 12px; color: #969696; margin: 0;">
-          Jurisdicción: ${fieldOrBlank(form.jurisdiction)} · Fecha de vigencia: ${fieldOrBlank(form.effectiveDate)}
+        <p style="font-size: 12px; color: #5B6861; margin: 0;">
+          Jurisdicción: ${fieldOrBlank(form.jurisdiction)} · Fecha de vigencia: ${fieldOrBlank(form.effectiveDate)}${
+            currency ? ` · Moneda: ${escapeHtml(currency)}` : ''
+          }
         </p>
       </div>
 
       <p><strong>OTORGANTES:</strong> Comparecen voluntariamente <strong>${fieldOrBlank(form.partyAName)}</strong> (Parte A) y <strong>${fieldOrBlank(form.partyBName)}</strong> (Parte B) con el propósito de inventariar, liquidar y adjudicar de forma clara y definitiva los activos y pasivos del patrimonio común.</p>
 
-      <h2 style="font-size: 13px; color: #4F9975; margin-top: 18px;">CLÁUSULA PRIMERA — INVENTARIO DE ACTIVOS COMUNES</h2>
+      <h2 style="font-size: 13px; color: #2E935D; margin-top: 18px;">CLÁUSULA PRIMERA — INVENTARIO DE ACTIVOS COMUNES</h2>
       <ul>
-        <li>Bienes inmuebles / vivienda común: <strong>${currencyOrBlank(form.realEstateValue)}</strong>.</li>
-        <li>Activos financieros, cuentas y ahorros: <strong>${currencyOrBlank(form.financialAssetsValue)}</strong>.</li>
-        <li>Vehículos y bienes muebles: <strong>${currencyOrBlank(form.vehiclesAndMovablesValue)}</strong>.</li>
+        <li>Bienes inmuebles / vivienda común: <strong>${currencyOrBlank(form.realEstateValue, currency)}</strong>.</li>
+        <li>Activos financieros, cuentas y ahorros: <strong>${currencyOrBlank(form.financialAssetsValue, currency)}</strong>.</li>
+        <li>Vehículos y bienes muebles: <strong>${currencyOrBlank(form.vehiclesAndMovablesValue, currency)}</strong>.</li>
         <li>Detalle de otros activos: ${fieldOrBlank(form.otherAssetsDescription)}.</li>
         <li><strong>Total Activos Comunes:</strong> <strong>${
-          calc.hasValues
-            ? `$${calc.totalAssets.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD`
-            : BLANK_LINE
+          calc.hasValues ? formatMonetaryAmount(calc.totalAssets, currency) : BLANK_LINE
         }</strong>.</li>
       </ul>
 
-      <h2 style="font-size: 13px; color: #4F9975; margin-top: 18px;">CLÁUSULA SEGUNDA — PASIVOS Y PATRIMONIO NETO REPARTIBLE</h2>
+      <h2 style="font-size: 13px; color: #2E935D; margin-top: 18px;">CLÁUSULA SEGUNDA — PASIVOS Y PATRIMONIO NETO REPARTIBLE</h2>
       <ul>
-        <li>Saldo hipotecario / gravámenes inmobiliarios: <strong>${currencyOrBlank(form.mortgageDebtValue)}</strong>.</li>
-        <li>Otros pasivos y deudas comunes: <strong>${currencyOrBlank(form.otherDebtsValue)}</strong>.</li>
+        <li>Saldo hipotecario / gravámenes inmobiliarios: <strong>${currencyOrBlank(form.mortgageDebtValue, currency)}</strong>.</li>
+        <li>Otros pasivos y deudas comunes: <strong>${currencyOrBlank(form.otherDebtsValue, currency)}</strong>.</li>
         <li><strong>Total Pasivos Comunes:</strong> <strong>${
-          calc.hasValues
-            ? `$${calc.totalLiabilities.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD`
-            : BLANK_LINE
+          calc.hasValues ? formatMonetaryAmount(calc.totalLiabilities, currency) : BLANK_LINE
         }</strong>.</li>
         <li><strong>Patrimonio Neto Común:</strong> <strong>${
-          calc.hasValues
-            ? `$${calc.netCommonEquity.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD`
-            : BLANK_LINE
+          calc.hasValues ? formatMonetaryAmount(calc.netCommonEquity, currency) : BLANK_LINE
         }</strong>.</li>
       </ul>
 
-      <h2 style="font-size: 13px; color: #4F9975; margin-top: 18px;">CLÁUSULA TERCERA — CUOTAS DE ADJUDICACIÓN</h2>
+      <h2 style="font-size: 13px; color: #2E935D; margin-top: 18px;">CLÁUSULA TERCERA — CUOTAS DE ADJUDICACIÓN</h2>
       <ul>
         <li><strong>${fieldOrBlank(form.partyAName)} (${calc.partyASharePercent.toFixed(2)}%):</strong> ${
           calc.hasValues
-            ? `<strong>$${calc.partyAAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD</strong>`
+            ? `<strong>${formatMonetaryAmount(calc.partyAAmount, currency)}</strong>`
             : BLANK_LINE
         }.</li>
         <li><strong>${fieldOrBlank(form.partyBName)} (${calc.partyBSharePercent.toFixed(2)}%):</strong> ${
           calc.hasValues
-            ? `<strong>$${calc.partyBAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD</strong>`
+            ? `<strong>${formatMonetaryAmount(calc.partyBAmount, currency)}</strong>`
             : BLANK_LINE
         }.</li>
       </ul>
 
-      <h2 style="font-size: 13px; color: #4F9975; margin-top: 18px;">CLÁUSULA CUARTA — CONDICIONES DE ENTREGA Y LIQUIDACIÓN</h2>
+      <h2 style="font-size: 13px; color: #2E935D; margin-top: 18px;">CLÁUSULA CUARTA — CONDICIONES DE ENTREGA Y LIQUIDACIÓN</h2>
       ${adjudicationHtml}
     </div>
   `;

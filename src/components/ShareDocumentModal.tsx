@@ -24,6 +24,7 @@ import {
   Collaborator,
   DocumentItem,
   SharedLink,
+  SharePermission,
   ShareScope,
 } from '../models/types';
 
@@ -49,6 +50,7 @@ interface ShareDocumentModalProps {
   onRemoveCollaborator: (id: string) => void;
   onGenerateLink: (params: {
     scope: ShareScope;
+    permission?: SharePermission;
     documentId?: string | null;
     vaultName?: string | null;
     fileName: string;
@@ -86,6 +88,7 @@ export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
 
   const defaultExpiry = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
   const [expiresAt, setExpiresAt] = useState(defaultExpiry);
+  const [linkPermission, setLinkPermission] = useState<SharePermission>('viewer');
 
   useEffect(() => {
     setInviteFeedback(null);
@@ -296,6 +299,23 @@ export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
                 <div className="mt-3 flex flex-wrap items-end gap-3">
                   <div>
                     <label
+                      htmlFor="share-permission"
+                      className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-neutral-700"
+                    >
+                      Nivel de permiso
+                    </label>
+                    <select
+                      id="share-permission"
+                      value={linkPermission}
+                      onChange={(e) => setLinkPermission(e.target.value as SharePermission)}
+                      className="rounded-xl border border-brand-silver bg-brand-white px-3 py-1.5 text-sm font-medium text-neutral-900"
+                    >
+                      <option value="viewer">Solo lectura (Viewer)</option>
+                      <option value="editor">Edición y firma (Editor)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label
                       htmlFor="share-expires-at"
                       className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-neutral-700"
                     >
@@ -316,6 +336,7 @@ export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
                     onClick={() =>
                       onGenerateLink({
                         scope: target.scope,
+                        permission: linkPermission,
                         documentId: target.document?.id || null,
                         vaultName: target.vaultName,
                         fileName: target.displayName,
@@ -352,15 +373,28 @@ export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
                         }`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span
-                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                              item.is_active
-                                ? 'bg-brand-emerald/15 text-brand-pine'
-                                : 'bg-rose-100 text-rose-800'
-                            }`}
-                          >
-                            {item.is_active ? 'Activo · En vivo' : 'Revocado'}
-                          </span>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                item.is_active
+                                  ? 'bg-brand-emerald/15 text-brand-pine'
+                                  : 'bg-rose-100 text-rose-800'
+                              }`}
+                            >
+                              {item.is_active ? 'Activo · En vivo' : 'Revocado'}
+                            </span>
+                            <span
+                              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                item.permission === 'editor'
+                                  ? 'border border-brand-pine/30 bg-brand-tint text-brand-pine'
+                                  : 'border border-brand-silver bg-neutral-100 text-neutral-700'
+                              }`}
+                            >
+                              {item.permission === 'editor'
+                                ? 'Permiso: Edición'
+                                : 'Permiso: Solo lectura'}
+                            </span>
+                          </div>
                           <span className="text-xs text-brand-steel">
                             Expira: <strong className="text-neutral-800">{item.expires_at}</strong>
                           </span>

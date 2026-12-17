@@ -184,12 +184,12 @@ export const VaultView: React.FC<VaultViewProps> = ({
   if (!vaultController.isUnlocked) {
     return (
       <main className="pb-14" aria-label="Desbloqueo de Bóveda Cifrada Zero-Knowledge">
-        <section className="brand-banner-gradient px-5 pb-16 pt-8 text-center text-brand-white sm:px-8">
+        <section className="brand-banner-gradient px-5 pb-16 pt-9 text-center text-brand-white sm:px-8">
           <div className="mx-auto max-w-2xl">
-            <h1 className="hero-title-shadow font-title text-2xl font-bold text-brand-white sm:text-3xl">
+            <h1 className="hero-title-shadow font-title text-3xl font-extrabold text-brand-white sm:text-4xl">
               Bóveda Cifrada CoParenta
             </h1>
-            <p className="mt-1.5 text-sm text-white/90">
+            <p className="mt-2 text-base text-white/95 sm:text-lg">
               Arquitectura Zero-Knowledge · Acceso protegido con Clave Maestra y MFA
             </p>
           </div>
@@ -299,13 +299,13 @@ export const VaultView: React.FC<VaultViewProps> = ({
   return (
     <main className="pb-12" aria-label="Bóveda Cifrada CoParenta">
       {/* Banner superior con degradado y destello */}
-      <section className="brand-banner-gradient px-5 pb-12 pt-7 text-brand-white sm:px-8">
+      <section className="brand-banner-gradient px-5 pb-14 pt-8 text-brand-white sm:px-8">
         <div className="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="hero-title-shadow font-title text-2xl font-bold text-brand-white sm:text-3xl">
+            <h1 className="hero-title-shadow font-title text-3xl font-extrabold text-brand-white sm:text-4xl">
               Bóveda Cifrada
             </h1>
-            <p className="mt-1 text-sm text-white/90">
+            <p className="mt-2 text-base text-white/95 sm:text-lg">
               Resguardo AES-256 Zero-Knowledge · Organiza bóvedas, firma expedientes y comparte
               enlaces controlados
             </p>
@@ -391,7 +391,6 @@ export const VaultView: React.FC<VaultViewProps> = ({
                   required
                   value={newVaultName}
                   onChange={(e) => setNewVaultName(e.target.value)}
-                  placeholder="Ej. CoParenta_Escolar"
                   className="w-full rounded-lg border border-brand-silver bg-brand-white px-2.5 py-1.5 text-xs focus:border-brand-emerald"
                 />
                 <label htmlFor="vault-create-folder" className="block text-[11px] font-semibold text-neutral-700">

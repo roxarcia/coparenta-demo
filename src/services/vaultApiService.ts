@@ -12,6 +12,7 @@ import {
   DocumentItem,
   SecurityMetadata,
   SharedLink,
+  SharePermission,
   ShareScope,
   VaultApiResponse,
   VaultItem,
@@ -54,13 +55,25 @@ export function generateSecurityCode(length = 6): string {
   return result;
 }
 
-export function generateShareToken(): string {
+export function generateShareToken(permission: SharePermission = 'viewer'): string {
   const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-  let token = 'cp-';
-  for (let i = 0; i < 18; i += 1) {
+  const prefix = permission === 'editor' ? 'cp-e-' : 'cp-v-';
+  let token = prefix;
+  for (let i = 0; i < 16; i += 1) {
     token += chars.charAt(Math.floor(Math.random() * chars.length));
   }
   return token;
+}
+
+function normalizeSharedLink(raw: Partial<SharedLink>): SharedLink {
+  const token = raw.token || '';
+  const permission: SharePermission =
+    raw.permission === 'editor' || token.startsWith('cp-e-') ? 'editor' : 'viewer';
+  return {
+    ...(raw as SharedLink),
+    scope: (raw.scope || 'document') as ShareScope,
+    permission,
+  };
 }
 
 function readLocalVaults(): VaultItem[] {
@@ -428,10 +441,7 @@ export async function fetchSharedLinks(filter?: {
       const { data, error } = await query;
       if (error) throw error;
 
-      const normalized = ((data as SharedLink[]) || []).map((row) => ({
-        ...row,
-        scope: (row.scope || 'document') as ShareScope,
-      }));
+      const normalized = ((data as SharedLink[]) || []).map((row) => normalizeSharedLink(row));
 
       return {
         ok: true,
@@ -444,7 +454,7 @@ export async function fetchSharedLinks(filter?: {
     }
   }
 
-  let allLinks = readLocalLinks();
+  let allLinks = readLocalLinks().map((row) => normalizeSharedLink(row));
   if (filter?.documentId) {
     allLinks = allLinks.filter((l) => l.document_id === filter.documentId);
   }
@@ -465,14 +475,16 @@ export async function fetchSharedLinks(filter?: {
  */
 export async function createSharedLink(params: {
   scope: ShareScope;
+  permission?: SharePermission;
   documentId?: string | null;
   vaultName?: string | null;
   fileName: string;
   expiresAt: string;
 }): Promise<VaultApiResponse<SharedLink>> {
   const securityMeta = buildSecurityMeta();
-  const payload = {
-    token: generateShareToken(),
+  const permission: SharePermission = params.permission === 'editor' ? 'editor' : 'viewer';
+  const basePayload = {
+    token: generateShareToken(permission),
     scope: params.scope,
     vault_name: params.vaultName || null,
     document_id: params.scope === 'document' ? params.documentId || null : null,
@@ -481,19 +493,37 @@ export async function createSharedLink(params: {
     expires_at: params.expiresAt,
     is_active: true,
   };
+  const payloadWithPermission = {
+    ...basePayload,
+    permission,
+  };
 
   if (isSupabaseConfigured && supabase) {
     try {
       const { data, error } = await supabase
         .from('coparenta_shared_links')
-        .insert([payload])
+        .insert([payloadWithPermission])
         .select('*')
         .single();
 
-      if (error) throw error;
+      if (error) {
+        const { data: fallbackData, error: fallbackError } = await supabase
+          .from('coparenta_shared_links')
+          .insert([basePayload])
+          .select('*')
+          .single();
+
+        if (fallbackError) throw fallbackError;
+        return {
+          ok: true,
+          data: normalizeSharedLink({ ...(fallbackData as SharedLink), permission }),
+          source: 'supabase',
+          securityMeta,
+        };
+      }
       return {
         ok: true,
-        data: data as SharedLink,
+        data: normalizeSharedLink(data as SharedLink),
         source: 'supabase',
         securityMeta,
       };
@@ -503,7 +533,7 @@ export async function createSharedLink(params: {
   }
 
   const newLink: SharedLink = {
-    ...payload,
+    ...payloadWithPermission,
     id: generateUuidFallback(),
     created_at: new Date().toISOString(),
   };
@@ -535,7 +565,7 @@ export async function revokeSharedLink(linkId: string): Promise<VaultApiResponse
       if (error) throw error;
       return {
         ok: true,
-        data: data as SharedLink,
+        data: normalizeSharedLink(data as SharedLink),
         source: 'supabase',
         securityMeta,
       };
@@ -597,10 +627,7 @@ export async function getSharedBundleByToken(
         };
       }
 
-      const typedLink: SharedLink = {
-        ...(linkData as SharedLink),
-        scope: ((linkData as SharedLink).scope || 'document') as ShareScope,
-      };
+      const typedLink: SharedLink = normalizeSharedLink(linkData as SharedLink);
 
       if (typedLink.scope === 'vault' && typedLink.vault_name) {
         const { data: vaultDocs } = await supabase
@@ -644,7 +671,8 @@ export async function getSharedBundleByToken(
     }
   }
 
-  const link = readLocalLinks().find((l) => l.token === token) || null;
+  const rawLink = readLocalLinks().find((l) => l.token === token) || null;
+  const link = rawLink ? normalizeSharedLink(rawLink) : null;
   if (!link) {
     return {
       ok: false,
@@ -698,7 +726,7 @@ export function subscribeToSharedLinkChanges(
           if (payload.eventType === 'DELETE') {
             onLinkChange(null);
           } else if (payload.new) {
-            onLinkChange(payload.new as SharedLink);
+            onLinkChange(normalizeSharedLink(payload.new as SharedLink));
           }
         }
       )
@@ -711,7 +739,7 @@ export function subscribeToSharedLinkChanges(
 
   const handleLocalSync = () => {
     const found = readLocalLinks().find((l) => l.token === token) || null;
-    onLinkChange(found);
+    onLinkChange(found ? normalizeSharedLink(found) : null);
   };
 
   let bc: BroadcastChannel | null = null;

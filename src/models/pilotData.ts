@@ -119,6 +119,7 @@ export const DEFAULT_VAULTS: Omit<VaultItem, 'id' | 'created_at'>[] = [
 ];
 
 export const EMPTY_CHILD_SUPPORT_FORM: ChildSupportFormData = {
+  currency: '',
   custodialParentName: '',
   custodialParentIncome: '',
   obligatedParentName: '',
@@ -131,6 +132,7 @@ export const EMPTY_CHILD_SUPPORT_FORM: ChildSupportFormData = {
   paymentDayOfMonth: '',
   paymentMethod: '',
   additionalAgreements: '',
+  proofAttachments: [],
 };
 
 export const EMPTY_TRAVEL_AUTH_FORM: TravelAuthFormData = {
@@ -151,6 +153,7 @@ export const EMPTY_TRAVEL_AUTH_FORM: TravelAuthFormData = {
 };
 
 export const EMPTY_ASSET_DISTRIBUTION_FORM: AssetDistributionFormData = {
+  currency: '',
   partyAName: '',
   partyBName: '',
   jurisdiction: '',
@@ -193,7 +196,7 @@ export const AI_HELPER_QUESTIONS_BY_TYPE: Record<LegalTemplateType, AiHelperQues
       suggestions: [
         'Previa notificación escrita con 72 horas de antelación, divididos según el mismo porcentaje proporcional de ingresos.',
         'División equitativa al 50% previa cotización documentada en CoParenta.',
-        'Aprobación mutua obligatoria para todo gasto superior a $100.00 USD.',
+        'Aprobación mutua obligatoria para todo gasto extraordinario que supere el 10% de la cuota mensual.',
       ],
     },
     {

@@ -237,7 +237,6 @@ export const SaveToVaultModal: React.FC<SaveToVaultModalProps> = ({
                   required
                   value={newVaultName}
                   onChange={(e) => setNewVaultName(e.target.value)}
-                  placeholder="Ej. CoParenta_Viajes_2026"
                   className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-emerald"
                 />
               </div>
@@ -253,7 +252,6 @@ export const SaveToVaultModal: React.FC<SaveToVaultModalProps> = ({
                   type="text"
                   value={newFolderName}
                   onChange={(e) => setNewFolderName(e.target.value)}
-                  placeholder="Ej. General"
                   className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-emerald"
                 />
               </div>

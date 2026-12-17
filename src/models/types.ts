@@ -62,11 +62,13 @@ export interface DocumentItem {
 }
 
 export type ShareScope = 'document' | 'vault';
+export type SharePermission = 'viewer' | 'editor';
 
 export interface SharedLink {
   id: string;
   token: string;
   scope: ShareScope;
+  permission: SharePermission;
   vault_name: string | null;
   document_id: string | null;
   file_name: string;
@@ -132,6 +134,7 @@ export interface ProofAttachment {
  * Formularios 100% vacíos al iniciar (cadenas vacías + placeholders orientativos).
  */
 export interface ChildSupportFormData {
+  currency: string;
   custodialParentName: string;
   custodialParentIncome: string;
   obligatedParentName: string;
@@ -144,6 +147,7 @@ export interface ChildSupportFormData {
   paymentDayOfMonth: string;
   paymentMethod: string;
   additionalAgreements: string;
+  proofAttachments: ProofAttachment[];
 }
 
 export interface ChildSupportCalculation {
@@ -176,6 +180,7 @@ export interface TravelAuthFormData {
 }
 
 export interface AssetDistributionFormData {
+  currency: string;
   partyAName: string;
   partyBName: string;
   jurisdiction: string;

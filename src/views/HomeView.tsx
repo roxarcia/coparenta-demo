@@ -147,16 +147,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
           <h1
             id="hero-title"
-            className="hero-title-shadow font-title text-4xl font-extrabold tracking-tight text-brand-white sm:text-5xl"
+            className="hero-title-shadow font-title text-5xl font-extrabold tracking-tight text-brand-white sm:text-6xl"
           >
             CoParenta
           </h1>
 
-          <p className="mt-2 text-base font-medium tracking-wide text-white/95 sm:text-lg">
+          <p className="mt-2.5 text-lg font-medium tracking-wide text-white/95 sm:text-xl">
             Cuentas claras forjan familias
           </p>
 
-          <p className="mt-5 inline-block rounded-full border border-white/25 bg-white/10 px-5 py-1.5 text-sm font-semibold text-brand-white sm:text-base">
+          <p className="mt-5 inline-block rounded-full border border-white/25 bg-white/10 px-6 py-2 text-base font-semibold text-brand-white sm:text-lg">
             Hola, {activeActor.name}, ¿qué haremos hoy?
           </p>
         </div>

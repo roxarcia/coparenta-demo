@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS coparenta_shared_links (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   token TEXT UNIQUE NOT NULL,
   scope TEXT NOT NULL DEFAULT 'document',
+  permission TEXT NOT NULL DEFAULT 'viewer',
   vault_name TEXT,
   document_id UUID REFERENCES coparenta_documents(id) ON DELETE CASCADE,
   file_name TEXT NOT NULL,

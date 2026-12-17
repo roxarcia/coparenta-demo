@@ -5,14 +5,22 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { DocumentItem, SharedLink, ShareScope } from '../models/types';
+import {
+  DocumentItem,
+  SharedLink,
+  SharePermission,
+  ShareScope,
+  SignaturePayload,
+} from '../models/types';
 import {
   createSharedLink,
   fetchSharedLinks,
   getSharedBundleByToken,
   revokeSharedLink,
   subscribeToSharedLinkChanges,
+  updateVaultDocument,
 } from '../services/vaultApiService';
+import { buildSignatureStampHtml } from '../utils/documentExport';
 
 export function buildPublicShareUrl(token: string): string {
   const origin = window.location.origin;
@@ -47,6 +55,7 @@ export function useShareLinks(
   const generateLink = useCallback(
     async (params: {
       scope: ShareScope;
+      permission?: SharePermission;
       documentId?: string | null;
       vaultName?: string | null;
       fileName: string;
@@ -59,7 +68,7 @@ export function useShareLinks(
           setLinks((prev) => [response.data!, ...prev]);
           onAudit?.(
             params.scope === 'vault' ? 'CREATE_VAULT_SHARE_LINK' : 'CREATE_DOC_SHARE_LINK',
-            `${params.fileName} (token ${response.data.token})`,
+            `${params.fileName} (${response.data.permission}, token ${response.data.token})`,
             'OK'
           );
         }
@@ -199,6 +208,55 @@ export function usePublicSharedVerification(token: string) {
     [checkValidity, link]
   );
 
+  const saveEditedDocument = useCallback(
+    async (docId: string, htmlContent: string): Promise<boolean> => {
+      if (!link || link.permission !== 'editor' || !isAuthorized || isRevokedOrExpired) {
+        return false;
+      }
+      const res = await updateVaultDocument(docId, { html_content: htmlContent });
+      if (res.ok && res.data) {
+        const updated = res.data;
+        setDocument((prev) => (prev && prev.id === docId ? updated : prev));
+        setVaultDocuments((prev) => prev.map((d) => (d.id === docId ? updated : d)));
+        return true;
+      }
+      return false;
+    },
+    [isAuthorized, isRevokedOrExpired, link]
+  );
+
+  const signSharedDocument = useCallback(
+    async (doc: DocumentItem, signature: SignaturePayload): Promise<boolean> => {
+      if (!link || link.permission !== 'editor' || !isAuthorized || isRevokedOrExpired) {
+        return false;
+      }
+      const baseHtml = doc.html_content || `<p>${doc.file_name}</p>`;
+      const signedHtml = baseHtml.includes('data-coparenta-signature="true"')
+        ? baseHtml
+        : `${baseHtml}${buildSignatureStampHtml(signature)}`;
+      const nextName = doc.file_name.includes('_Borrador')
+        ? doc.file_name.replace('_Borrador', '_Firmado')
+        : doc.file_name;
+
+      const res = await updateVaultDocument(doc.id, {
+        file_name: nextName,
+        status: 'Firmado',
+        html_content: signedHtml,
+        signature_data: `${signature.signerName} (${signature.signedAtUtc})`,
+        hash_sha256: signature.hashSha256,
+      });
+
+      if (res.ok && res.data) {
+        const updated = res.data;
+        setDocument((prev) => (prev && prev.id === doc.id ? updated : prev));
+        setVaultDocuments((prev) => prev.map((d) => (d.id === doc.id ? updated : d)));
+        return true;
+      }
+      return false;
+    },
+    [isAuthorized, isRevokedOrExpired, link]
+  );
+
   return {
     link,
     document,
@@ -209,5 +267,7 @@ export function usePublicSharedVerification(token: string) {
     codeError,
     isRevokedOrExpired,
     verifySecurityCode,
+    saveEditedDocument,
+    signSharedDocument,
   };
 }

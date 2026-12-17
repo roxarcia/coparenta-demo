@@ -1,12 +1,12 @@
 /**
  * CoParenta by CobraTEK — Controlador: useDocumentEditor
- * Gestiona la creación y edición de los 3 documentos:
+ * Gestiona el cuestionario paso a paso (3 pasos) para los 3 documentos:
  *  - Manutención Infantil (`/crear-documento/manutencion`)
  *  - Permiso de Viaje (`/crear-documento/permiso-viaje`)
  *  - Distribución de Bienes (`/crear-documento/distribucion-bienes`)
  *
- * Todos los campos inician 100% vacíos; soporta carga de borrador existente para edición,
- * toggle de vista previa lateral, editor enriquecido (RF-R05) y exportación real PDF/DOCX.
+ * Todos los campos inician 100% vacíos; las acciones de edición avanzada, descarga,
+ * firma y guardado permanecen bloqueadas hasta finalizar el cuestionario.
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -22,6 +22,7 @@ import {
   DocumentItem,
   LegalTemplate,
   LegalTemplateType,
+  ProofAttachment,
   SignaturePayload,
   TravelAuthFormData,
 } from '../models/types';
@@ -36,6 +37,32 @@ import {
   generateChildSupportDocumentHtml,
   generateTravelAuthDocumentHtml,
 } from '../utils/documentExport';
+
+const MAX_PROOF_ATTACHMENTS = 5;
+
+const STEP_TITLES_BY_TYPE: Record<LegalTemplateType, string[]> = {
+  manutencion: [
+    'Partes y datos del menor',
+    'Cálculo de cuota y comprobantes',
+    'Condiciones de pago y acuerdos',
+  ],
+  'permiso-viaje': [
+    'Menor y progenitor autorizante',
+    'Acompañante e itinerario',
+    'Autorización médica y notas',
+  ],
+  'distribucion-bienes': [
+    'Otorgantes y vigencia',
+    'Inventario de activos y pasivos',
+    'Condiciones de adjudicación',
+  ],
+};
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export function useDocumentEditor(
   initialType: LegalTemplateType,
@@ -56,25 +83,40 @@ export function useDocumentEditor(
   const [assetDistributionForm, setAssetDistributionForm] =
     useState<AssetDistributionFormData>(EMPTY_ASSET_DISTRIBUTION_FORM);
 
+  const [currentStep, setCurrentStep] = useState<number>(1);
+  const [isCompleted, setIsCompleted] = useState<boolean>(Boolean(existingDocument?.id));
+  const [stepValidationError, setStepValidationError] = useState<string | null>(null);
+  const [proofError, setProofError] = useState<string | null>(null);
+
   const [showPreview, setShowPreview] = useState<boolean>(true);
   const [isAdvancedEditorOpen, setIsAdvancedEditorOpen] = useState<boolean>(false);
   const [customHtml, setCustomHtml] = useState<string | null>(null);
   const [currentSignature, setCurrentSignature] = useState<SignaturePayload | null>(null);
   const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
 
+  const stepTitles = STEP_TITLES_BY_TYPE[activeTemplateType];
+  const totalSteps = stepTitles.length;
+
   // Sincronizar cuando cambia el parámetro :tipo de la ruta o se abre un documento para editar
   useEffect(() => {
     setActiveTemplateType(initialType);
     setIsAdvancedEditorOpen(false);
     setCurrentSignature(null);
+    setStepValidationError(null);
+    setProofError(null);
 
     if (existingDocument && existingDocument.id) {
       setEditingDocumentId(existingDocument.id);
+      setIsCompleted(true);
+      setCurrentStep(3);
       const data = existingDocument.form_data;
       if (data && initialType === 'manutencion') {
         setChildSupportForm({
           ...EMPTY_CHILD_SUPPORT_FORM,
           ...(data as Partial<ChildSupportFormData>),
+          proofAttachments: Array.isArray((data as Partial<ChildSupportFormData>).proofAttachments)
+            ? ((data as Partial<ChildSupportFormData>).proofAttachments as ProofAttachment[])
+            : [],
         });
         setCustomHtml(null);
       } else if (data && initialType === 'permiso-viaje') {
@@ -94,6 +136,8 @@ export function useDocumentEditor(
       }
     } else {
       setEditingDocumentId(null);
+      setIsCompleted(false);
+      setCurrentStep(1);
       setChildSupportForm(EMPTY_CHILD_SUPPORT_FORM);
       setTravelAuthForm(EMPTY_TRAVEL_AUTH_FORM);
       setAssetDistributionForm(EMPTY_ASSET_DISTRIBUTION_FORM);
@@ -156,11 +200,203 @@ export function useDocumentEditor(
     return assetDistributionForm as unknown as Record<string, unknown>;
   }, [activeTemplateType, assetDistributionForm, childSupportForm, travelAuthForm]);
 
+  const validateStep = useCallback(
+    (step: number): string | null => {
+      if (activeTemplateType === 'manutencion') {
+        if (step === 1) {
+          if (
+            !childSupportForm.custodialParentName.trim() ||
+            !childSupportForm.obligatedParentName.trim() ||
+            !childSupportForm.minorName.trim() ||
+            !childSupportForm.minorAge.trim() ||
+            !childSupportForm.jurisdiction.trim()
+          ) {
+            return 'Completa los nombres de ambos progenitores, los datos del menor y la jurisdicción para continuar.';
+          }
+        }
+        if (step === 2) {
+          const incA = Number(childSupportForm.custodialParentIncome);
+          const incB = Number(childSupportForm.obligatedParentIncome);
+          if (
+            !childSupportForm.custodialParentIncome.trim() ||
+            !childSupportForm.obligatedParentIncome.trim() ||
+            Number.isNaN(incA) ||
+            Number.isNaN(incB) ||
+            incA + incB <= 0
+          ) {
+            return 'Ingresa los ingresos mensuales de ambos progenitores para calcular la cuota proporcional.';
+          }
+          if (childSupportForm.proofAttachments.length === 0) {
+            return 'Adjunta al menos un comprobante de ingresos o de pago de gastos antes de continuar.';
+          }
+        }
+        if (step === 3) {
+          const day = Number(childSupportForm.paymentDayOfMonth);
+          if (
+            !childSupportForm.paymentDayOfMonth.trim() ||
+            Number.isNaN(day) ||
+            day < 1 ||
+            day > 28
+          ) {
+            return 'Indica un día límite de pago válido entre 1 y 28.';
+          }
+          if (!childSupportForm.paymentMethod.trim()) {
+            return 'Especifica el método de pago acordado para finalizar el documento.';
+          }
+        }
+      } else if (activeTemplateType === 'permiso-viaje') {
+        if (step === 1) {
+          if (
+            !travelAuthForm.minorName.trim() ||
+            !travelAuthForm.minorDocumentId.trim() ||
+            !travelAuthForm.authorizingParentName.trim()
+          ) {
+            return 'Completa los datos del menor y el nombre del progenitor autorizante para continuar.';
+          }
+        }
+        if (step === 2) {
+          if (
+            !travelAuthForm.travelingCompanionName.trim() ||
+            !travelAuthForm.companionRelation.trim() ||
+            !travelAuthForm.companionDocumentId.trim() ||
+            !travelAuthForm.destinationCountryCity.trim() ||
+            !travelAuthForm.departureDate.trim() ||
+            !travelAuthForm.returnDate.trim() ||
+            !travelAuthForm.emergencyPhone.trim()
+          ) {
+            return 'Completa los datos del acompañante, destino, fechas del viaje y teléfono de emergencia.';
+          }
+          if (travelAuthForm.returnDate < travelAuthForm.departureDate) {
+            return 'La fecha de regreso no puede ser anterior a la fecha de salida.';
+          }
+        }
+        if (step === 3) {
+          if (travelAuthForm.includeMedicalAuth && !travelAuthForm.medicalNotes.trim()) {
+            return 'Describe las indicaciones médicas o usa "Ayúdame a responder" para completar la cláusula médica.';
+          }
+        }
+      } else if (activeTemplateType === 'distribucion-bienes') {
+        if (step === 1) {
+          if (
+            !assetDistributionForm.partyAName.trim() ||
+            !assetDistributionForm.partyBName.trim() ||
+            !assetDistributionForm.jurisdiction.trim() ||
+            !assetDistributionForm.effectiveDate.trim()
+          ) {
+            return 'Completa los nombres de ambas partes, la jurisdicción y la fecha de vigencia.';
+          }
+        }
+        if (step === 2) {
+          const pctStr = assetDistributionForm.partyASharePercent.trim();
+          if (pctStr !== '') {
+            const pct = Number(pctStr);
+            if (Number.isNaN(pct) || pct < 0 || pct > 100) {
+              return 'El porcentaje de la Parte A debe estar entre 0 y 100.';
+            }
+          }
+          if (
+            !assetDistributionCalc.hasValues &&
+            !assetDistributionForm.otherAssetsDescription.trim()
+          ) {
+            return 'Registra al menos un activo o pasivo en el inventario común para continuar.';
+          }
+        }
+        if (step === 3) {
+          if (!assetDistributionForm.adjudicationDescription.trim()) {
+            return 'Describe las condiciones de adjudicación y entrega o usa "Ayúdame a responder".';
+          }
+        }
+      }
+      return null;
+    },
+    [
+      activeTemplateType,
+      assetDistributionCalc.hasValues,
+      assetDistributionForm,
+      childSupportForm,
+      travelAuthForm,
+    ]
+  );
+
+  const goToNextStep = useCallback(() => {
+    const err = validateStep(currentStep);
+    if (err) {
+      setStepValidationError(err);
+      return false;
+    }
+    setStepValidationError(null);
+    setCurrentStep((prev) => Math.min(totalSteps, prev + 1));
+    return true;
+  }, [currentStep, totalSteps, validateStep]);
+
+  const goToPrevStep = useCallback(() => {
+    setStepValidationError(null);
+    setCurrentStep((prev) => Math.max(1, prev - 1));
+  }, []);
+
+  const completeQuestionnaire = useCallback(() => {
+    const err = validateStep(currentStep);
+    if (err) {
+      setStepValidationError(err);
+      return false;
+    }
+    setStepValidationError(null);
+    setIsCompleted(true);
+    setShowPreview(true);
+    return true;
+  }, [currentStep, validateStep]);
+
+  const reopenQuestionnaire = useCallback(() => {
+    setIsAdvancedEditorOpen(false);
+    setIsCompleted(false);
+    setStepValidationError(null);
+  }, []);
+
+  const addProofAttachments = useCallback((files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setProofError(null);
+
+    setChildSupportForm((prev) => {
+      const existing = prev.proofAttachments || [];
+      if (existing.length + files.length > MAX_PROOF_ATTACHMENTS) {
+        setProofError(
+          `Puedes adjuntar un máximo de ${MAX_PROOF_ATTACHMENTS} comprobantes por cálculo.`
+        );
+        return prev;
+      }
+
+      const added: ProofAttachment[] = Array.from(files).map((file, idx) => ({
+        id: `proof-${Date.now()}-${idx}`,
+        name: file.name,
+        sizeLabel: formatFileSize(file.size),
+        category: file.type || 'Documento adjunto',
+        uploadedAt: new Date().toLocaleTimeString('es-ES', {
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+      }));
+
+      return {
+        ...prev,
+        proofAttachments: [...existing, ...added],
+      };
+    });
+  }, []);
+
+  const removeProofAttachment = useCallback((id: string) => {
+    setProofError(null);
+    setChildSupportForm((prev) => ({
+      ...prev,
+      proofAttachments: (prev.proofAttachments || []).filter((item) => item.id !== id),
+    }));
+  }, []);
+
   const togglePreview = useCallback(() => {
     setShowPreview((prev) => !prev);
   }, []);
 
   const toggleAdvancedEditor = useCallback(() => {
+    if (!isCompleted) return;
     setShowPreview(true);
     setIsAdvancedEditorOpen((prev) => {
       const next = !prev;
@@ -169,7 +405,7 @@ export function useDocumentEditor(
       }
       return next;
     });
-  }, [customHtml, generatedHtml]);
+  }, [customHtml, generatedHtml, isCompleted]);
 
   const attachSignatureToCurrent = useCallback((signature: SignaturePayload) => {
     setCurrentSignature(signature);
@@ -181,17 +417,19 @@ export function useDocumentEditor(
   }, [activeTemplate.fileSlug, currentSignature]);
 
   const exportPdf = useCallback(async () => {
+    if (!isCompleted) return;
     setIsExportingPdf(true);
     try {
       await exportHtmlToPdf(finalDocumentHtml, suggestedFileName);
     } finally {
       setIsExportingPdf(false);
     }
-  }, [finalDocumentHtml, suggestedFileName]);
+  }, [finalDocumentHtml, isCompleted, suggestedFileName]);
 
   const exportDocx = useCallback(() => {
+    if (!isCompleted) return;
     exportHtmlToDocx(finalDocumentHtml, suggestedFileName);
-  }, [finalDocumentHtml, suggestedFileName]);
+  }, [finalDocumentHtml, isCompleted, suggestedFileName]);
 
   return {
     templates: LEGAL_TEMPLATES,
@@ -208,6 +446,20 @@ export function useDocumentEditor(
     setAssetDistributionForm,
     assetDistributionCalc,
     activeFormData,
+    currentStep,
+    totalSteps,
+    stepTitles,
+    isCompleted,
+    stepValidationError,
+    setStepValidationError,
+    goToNextStep,
+    goToPrevStep,
+    completeQuestionnaire,
+    reopenQuestionnaire,
+    proofError,
+    maxProofAttachments: MAX_PROOF_ATTACHMENTS,
+    addProofAttachments,
+    removeProofAttachment,
     showPreview,
     setShowPreview,
     togglePreview,
