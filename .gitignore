@@ -4,3 +4,7 @@ dist-ssr
 *.local
 .env
 supabase/.temp
+qa-report/downloads/
+qa-report/tmp-files/
+qa-report/screenshots/
+qa-report/report.html

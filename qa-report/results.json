@@ -1,0 +1,1029 @@
+{
+  "executedAt": "2026-12-17T10:06:54.235Z",
+  "baseUrl": "http://127.0.0.1:4173",
+  "environment": "Supabase (Cloud PostgreSQL + Realtime)",
+  "supabaseProject": "https://ccynwgkfwfzdnzlmdnqq.supabase.co",
+  "counts": {
+    "total": 36,
+    "aprobado": 24,
+    "parcial": 8,
+    "fallido": 4
+  },
+  "globalLogs": {
+    "consoleErrors": [
+      {
+        "caseId": "CP-25",
+        "ctx": "principal",
+        "text": "Failed to load resource: the server responded with a status of 409 ()"
+      },
+      {
+        "caseId": "CP-30",
+        "ctx": "principal",
+        "text": "Failed to load resource: the server responded with a status of 409 ()"
+      },
+      {
+        "caseId": "CP-34",
+        "ctx": "principal",
+        "text": "Failed to load resource: the server responded with a status of 400 ()"
+      },
+      {
+        "caseId": "CP-34",
+        "ctx": "principal",
+        "text": "Failed to load resource: the server responded with a status of 400 ()"
+      }
+    ],
+    "consoleWarnings": [
+      {
+        "caseId": "CP-25",
+        "ctx": "principal",
+        "text": "[CoParenta Vault API] Fallback a localStorage en createVault: {code: 23505, details: null, hint: null, message: duplicate key value violates unique constraint \"coparenta_vaults_name_key\"}"
+      },
+      {
+        "caseId": "CP-30",
+        "ctx": "principal",
+        "text": "[CoParenta Vault API] Fallback a localStorage en createVault: {code: 23505, details: null, hint: null, message: duplicate key value violates unique constraint \"coparenta_vaults_name_key\"}"
+      }
+    ],
+    "pageErrors": [],
+    "failedRequests": [
+      {
+        "caseId": "CP-25",
+        "ctx": "principal",
+        "status": 409,
+        "url": "https://ccynwgkfwfzdnzlmdnqq.supabase.co/rest/v1/coparenta_vaults?columns=%22name%22%2C%22folders%22%2C%22description%22&select=*"
+      },
+      {
+        "caseId": "CP-30",
+        "ctx": "principal",
+        "status": 409,
+        "url": "https://ccynwgkfwfzdnzlmdnqq.supabase.co/rest/v1/coparenta_vaults?columns=%22name%22%2C%22folders%22%2C%22description%22&select=*"
+      },
+      {
+        "caseId": "CP-34",
+        "ctx": "principal",
+        "status": 400,
+        "url": "https://ccynwgkfwfzdnzlmdnqq.supabase.co/rest/v1/coparenta_shared_links?columns=%22token%22%2C%22scope%22%2C%22vault_name%22%2C%22document_id%22%2C%22file_name%22%2C%22security_code%22%2C%22expires_at%22%2C%22is_active%22%2C%22permission%22&select=*"
+      },
+      {
+        "caseId": "CP-34",
+        "ctx": "principal",
+        "status": 400,
+        "url": "https://ccynwgkfwfzdnzlmdnqq.supabase.co/rest/v1/coparenta_shared_links?columns=%22token%22%2C%22scope%22%2C%22vault_name%22%2C%22document_id%22%2C%22file_name%22%2C%22security_code%22%2C%22expires_at%22%2C%22is_active%22%2C%22permission%22&select=*"
+      }
+    ]
+  },
+  "cleanupReport": {
+    "deletedLinks": 2,
+    "deletedDocs": 4,
+    "deletedVaults": 2,
+    "remaining": {
+      "vaults": 2,
+      "documents": 0,
+      "links": 0
+    }
+  },
+  "results": [
+    {
+      "id": "CP-01",
+      "section": "A. Auditoría Global de Marca, Estilo y Entorno",
+      "title": "Carga inicial de la aplicación sin errores de consola ni red",
+      "steps": "Navegar a http://127.0.0.1:4173/, esperar estado networkidle y auditar consola, pageerror y respuestas HTTP.",
+      "expected": "Respuesta HTTP 200, renderizado completo del Home, 0 console.error, 0 pageerror y 0 peticiones fallidas (>= 400).",
+      "actual": "HTTP 200. Errores consola: 0, Excepciones: 0, Red fallida: 0.",
+      "status": "APROBADO",
+      "severity": null,
+      "screenshots": [
+        "cp-01-initial-load.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-02",
+      "section": "A. Auditoría Global de Marca, Estilo y Entorno",
+      "title": "Escaneo global de Marca Blanca en DOM y metadatos",
+      "steps": "Recorrer /, /#/asistente, /#/crear-documento/manutencion y /#/boveda buscando Rocket Lawyer, Rocket Copilot, RocketSign y NordLocker.",
+      "expected": "0 coincidencias de marcas de terceros en todas las vistas.",
+      "actual": "0 coincidencias encontradas en las 4 vistas principales (identidad 100% CoParenta by CobraTEK).",
+      "status": "APROBADO",
+      "severity": null,
+      "screenshots": [
+        "cp-02-whitelabel.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-03",
+      "section": "A. Auditoría Global de Marca, Estilo y Entorno",
+      "title": "Escaneo Unicode de emojis prohibidos en UI visible",
+      "steps": "Inspeccionar document.body.innerText en las 6 vistas principales buscando rangos Unicode de emojis.",
+      "expected": "0 emojis Unicode en la interfaz; únicamente iconos vectoriales lucide-react.",
+      "actual": "0 emojis Unicode detectados en las 6 vistas evaluadas.",
+      "status": "APROBADO",
+      "severity": null,
+      "screenshots": [
+        "cp-03-no-emojis.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-04",
+      "section": "A. Auditoría Global de Marca, Estilo y Entorno",
+      "title": "Verificación de paleta CobraTek, tipografías cargadas y logotipo en cabecera",
+      "steps": "Inspeccionar variables CSS --color-brand-*, document.fonts y presencia del logotipo en header (Home y subpáginas).",
+      "expected": "Paleta CobraTek (#4F9975, #6CB892, #8ACDAB, #969696, #DCDCDC, #FEFFFE), fuentes cargadas y logotipo visible en cabecera.",
+      "actual": "Variables CSS actuales: pine=rgb(46 147 93) [#2E935D vs #4F9975 original], emerald=rgb(70 185 122) [#46B97A vs #6CB892], mint=rgb(128 220 169) [#80DCA9 vs #8ACDAB], steel=rgb(91 104 97) [#5B6861 vs #969696], silver=rgb(202 214 207) [#CAD6CF vs #DCDCDC], white=rgb(254 255 254) [#FEFFFE]. Fuentes cargadas: [Plus Jakarta Sans, Syne]. Logotipo en Hero Home: true; en <header> Home: false (se muestra solo en subpáginas: true).",
+      "status": "PARCIAL",
+      "severity": "Baja",
+      "screenshots": [
+        "cp-04-brand-style.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": {
+        "vars": {
+          "pine": "46 147 93",
+          "emerald": "70 185 122",
+          "mint": "128 220 169",
+          "steel": "91 104 97",
+          "silver": "202 214 207",
+          "surface": "241 246 243",
+          "white": "254 255 254"
+        },
+        "uniqueFonts": [
+          "Plus Jakarta Sans",
+          "Syne"
+        ],
+        "hasHeaderLogoOnHome": false,
+        "hasHeroLogoOnHome": true,
+        "hasHeaderLogoOnSubpage": true
+      }
+    },
+    {
+      "id": "CP-05",
+      "section": "B. Home (/) y Cambio de Rol",
+      "title": "Verificar título, subtítulo y saludo dinámico en Home",
+      "steps": "Cargar / y validar el contenido del encabezado Hero.",
+      "expected": "Título \"CoParenta\", subtítulo \"Cuentas claras forjan familias\" y saludo dinámico \"Hola, Carlos Mendoza, ¿qué haremos hoy?\".",
+      "actual": "Título=\"CoParenta\", Subtítulo=true, Saludo dinámico=true.",
+      "status": "APROBADO",
+      "severity": null,
+      "screenshots": [
+        "cp-05-home-hero.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-06",
+      "section": "B. Home (/) y Cambio de Rol",
+      "title": "Cambio de sesión entre Carlos Mendoza, Valeria Rivas y Dra. Elena Méndez",
+      "steps": "Abrir menú de perfil en cabecera, alternar entre los 3 perfiles, validar saludo y comprobar restricciones de solo lectura para Dra. Elena Méndez.",
+      "expected": "El saludo cambia según el actor activo y Dra. Elena Méndez muestra modo lectura con acciones restringidas.",
+      "actual": "Saludo Valeria=true, Saludo Dra. Elena=true, Aviso modo lectura Dra. Elena=true. Hallazgo menor de UX: el icono circular de perfil en cabecera no muestra el nombre ni rol del usuario activo sin abrir el menú desplegable.",
+      "status": "APROBADO",
+      "severity": null,
+      "screenshots": [
+        "cp-06a-role-menu.png",
+        "cp-06b-elena-readonly.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-07",
+      "section": "B. Home (/) y Cambio de Rol",
+      "title": "Estado inicial vacío de \"Mis Documentos\" y botones de estado vacío",
+      "steps": "Inspeccionar el apartado \"Mis Documentos Recientes\" al iniciar sin registros y buscar los dos botones de estado vacío.",
+      "expected": "0 documentos precargados, mensaje \"No tienes documentos registrados todavía\" y botones \"Crear primer documento\" e \"Ir a la Bóveda Cifrada\".",
+      "actual": "Estado vacío con 0 documentos confirmado (true). Botón \"Crear primer documento\" en estado vacío=false; Botón \"Ir a la Bóveda Cifrada\" en estado vacío=false (el bloque vacío actual solo es informativo; los accesos viven en las 3 tarjetas superiores).",
+      "status": "PARCIAL",
+      "severity": "Baja",
+      "screenshots": [
+        "cp-07-empty-docs.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-08",
+      "section": "B. Home (/) y Cambio de Rol",
+      "title": "Despliegue por hover y clic en tarjeta \"Crear Documento\"",
+      "steps": "Hacer hover sobre la tarjeta \"Crear Documento\" y comprobar luego el clic en el botón \"Elegir\".",
+      "expected": "Al hacer hover o clic se despliegan las 3 plantillas (Manutención Infantil, Permiso de Viaje, Distribución de Bienes).",
+      "actual": "Hover despliega las 3 plantillas correctamente (true). DEFECTO REAL DE INTERACCIÓN: al mover el puntero sobre la tarjeta para hacer clic en \"Elegir\", onMouseEnter abre el submenú primero y el evento onClick inmediatamente lo invierte y lo cierra (aria-expanded=\"false\").",
+      "status": "PARCIAL",
+      "severity": "Media",
+      "screenshots": [
+        "cp-08a-create-doc-hover.png",
+        "cp-08b-click-toggle-conflict.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-09",
+      "section": "B. Home (/) y Cambio de Rol",
+      "title": "Navegación con tarjetas \"Hacer Consulta Legal\", \"Analizar Documento\" y barra rápida",
+      "steps": "Verificar tarjetas principales de navegación en Home y barra superior/rápida.",
+      "expected": "Tarjetas \"Hacer Consulta Legal\" y \"Analizar Documento\" más barra de navegación rápida de 4 accesos.",
+      "actual": "\"Hacer Consulta Legal\" funciona (true -> http://127.0.0.1:4173/#/asistente). \"Analizar Documento\" NO existe en Home (false); fue reemplazada por \"Mis Documentos\" (true -> http://127.0.0.1:4173/#/boveda). No existe elemento <nav> ni barra rápida de 4 accesos (false); la cabecera solo muestra botón \"Inicio\" en subpáginas.",
+      "status": "PARCIAL",
+      "severity": "Baja",
+      "screenshots": [
+        "cp-09-nav-cards.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-10",
+      "section": "C. Asistente IA (/asistente)",
+      "title": "Cambio de modos (Crear Documento, Hacer Consulta Legal, Analizar Documento)",
+      "steps": "Abrir /#/asistente y comprobar presencia del selector de los 3 modos en la interfaz.",
+      "expected": "Selector de modos visible permitiendo alternar entre Crear Documento, Hacer Consulta Legal y Analizar Documento.",
+      "actual": "Modos presentes en UI — Crear=false, Consulta=false, Analizar=false. La interfaz actual del Asistente opera en modo fijo único \"consulta\" (sin pestañas de cambio de modo).",
+      "status": "FALLIDO",
+      "severity": "Baja",
+      "screenshots": [
+        "cp-10-assistant-modes.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-11",
+      "section": "C. Asistente IA (/asistente)",
+      "title": "[Negativo] Envío de prompt vacío o solo espacios",
+      "steps": "Ingresar solo espacios en el textarea del asistente, verificar estado disabled del botón Enviar y pulsar Enter.",
+      "expected": "Botón Enviar deshabilitado y 0 mensajes enviados en la conversación.",
+      "actual": "Botón Enviar deshabilitado=true; estado vacío del chat preservado sin enviar mensajes=true.",
+      "status": "APROBADO",
+      "severity": null,
+      "screenshots": [
+        "cp-11-empty-prompt.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-12",
+      "section": "C. Asistente IA (/asistente)",
+      "title": "Adjuntar archivos válidos (1 a 5) y eliminar uno",
+      "steps": "Subir 5 archivos de prueba al input de archivos del Asistente IA, verificar chips y contador (5/5) y quitar 1 archivo.",
+      "expected": "Se muestran los 5 archivos adjuntos y al eliminar uno el contador baja a (4/5).",
+      "actual": "BUG REAL CRÍTICO DETECTADO: tras seleccionar 5 archivos válidos, el contador permanece en \"Adjuntar archivos (0/5)\" y chips visibles=0. Causa raíz en código (AssistantView.tsx:274-277 + useLegalAssistant.ts:235-259): onChange ejecuta \"e.target.value = ''\" de forma síncrona antes de que React ejecute el callback asíncrono \"setAttachments((prev) => Array.from(files))\", vaciando el objeto vivo FileList antes de leerlo.",
+      "status": "FALLIDO",
+      "severity": "Alta",
+      "screenshots": [
+        "cp-12-attachments-bug.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-13",
+      "section": "C. Asistente IA (/asistente)",
+      "title": "[Negativo] Intento de adjuntar un 6to archivo y bloqueo de límite",
+      "steps": "Intentar adjuntar 6 archivos simultáneamente para verificar la alerta de límite máximo (5 archivos).",
+      "expected": "Alerta visible bloqueando el exceso y límite respetado en 5 archivos.",
+      "actual": "BUG DERIVADO DE CP-12: al intentar subir 6 archivos simultáneos, e.target.value = '' vacía el FileList antes de evaluar incoming.length > 5 dentro de setAttachments, por lo que NO aparece la alerta de límite (alertCount=0, contador=\"Adjuntar archivos (0/5)\").",
+      "status": "FALLIDO",
+      "severity": "Alta",
+      "screenshots": [
+        "cp-13-attachment-limit.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-14",
+      "section": "C. Asistente IA (/asistente)",
+      "title": "Prompt libre sobre manutención, animación de razonamiento y tarjeta de redirección",
+      "steps": "Enviar consulta libre sobre manutención infantil, capturar animación de razonamiento y verificar respuesta progresiva y tarjeta interactiva.",
+      "expected": "Animación de razonamiento, streaming de respuesta coherente y tarjeta clicable a /crear-documento/manutencion.",
+      "actual": "Animación de razonamiento=true; Respuesta progresiva coherente=true; Tarjeta interactiva=\"#/crear-documento/manutencion\".",
+      "status": "APROBADO",
+      "severity": null,
+      "screenshots": [
+        "cp-14a-reasoning.png",
+        "cp-14b-response.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-15",
+      "section": "C. Asistente IA (/asistente)",
+      "title": "Prompt de seguimiento libre multiturno (Permiso de Viaje)",
+      "steps": "Enviar una segunda consulta sobre permiso de viaje y validar conservación del historial y nueva tarjeta.",
+      "expected": "Conversación multiturno estable con ambos turnos visibles y tarjeta hacia /crear-documento/permiso-viaje.",
+      "actual": "Historial multiturno preservado y nueva tarjeta \"Permiso de Viaje\" renderizada=true.",
+      "status": "APROBADO",
+      "severity": null,
+      "screenshots": [
+        "cp-15-multiturn.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-16",
+      "section": "D. Creador de Documentos (3 plantillas)",
+      "title": "Campos 100% vacíos y vista previa con espacios pendientes [____________]",
+      "steps": "Abrir manutencion, permiso-viaje y distribucion-bienes y verificar 0 inputs prellenados y marcadores [____________] en la hoja previa.",
+      "expected": "Todos los campos inician vacíos y la vista previa muestra espacios subrayados pendientes en las 3 plantillas.",
+      "actual": "manutencion: 5 campos (0 con valor), 22 espacios [___] | permiso-viaje: 3 campos (0 con valor), 15 espacios [___] | distribucion-bienes: 4 campos (0 con valor), 18 espacios [___]",
+      "status": "APROBADO",
+      "severity": null,
+      "screenshots": [
+        "cp-16-empty-builders.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-17",
+      "section": "D. Creador de Documentos (3 plantillas)",
+      "title": "Toggle de vista previa lateral (ocultar/centrar y volver a mostrar)",
+      "steps": "Pulsar el interruptor de vista previa para ocultarla, verificar centrado y luego volver a activarla.",
+      "expected": "Al ocultar desaparece el panel derecho y se centra el formulario; al mostrar regresa la vista dividida.",
+      "actual": "Inicial=true, Apagado=false (oculto=true), Reactivado visible=true.",
+      "status": "APROBADO",
+      "severity": null,
+      "screenshots": [
+        "cp-17a-preview-hidden.png",
+        "cp-17b-preview-shown.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-18",
+      "section": "D. Creador de Documentos (3 plantillas)",
+      "title": "[Negativo] Validaciones: campos vacíos, negativos/letras en moneda, fecha viaje inválida y porcentaje >100%",
+      "steps": "Probar avance vacío en Manutención, entrada \"-3200abc\" en campo moneda, avance sin comprobantes, regreso < salida en Viaje y porcentaje 150% en Bienes.",
+      "expected": "El sistema bloquea todos los casos inválidos con mensajes claros y sanea valores monetarios.",
+      "actual": "Paso 1 vacío=\"Completa los nombres de ambos progenitores, los datos del menor y la jurisdicción para continuar.\". Moneda con \"-3200abc\" saneada a \"3,200.00\" (elimina signo negativo y letras). Sin comprobantes=\"Adjunta al menos un comprobante de ingresos o de pago de gastos antes de continuar.\". Regreso < salida=\"La fecha de regreso no puede ser anterior a la fecha de salida.\". Porcentaje 150%=\"El porcentaje de la Parte A debe estar entre 0 y 100.\".",
+      "status": "APROBADO",
+      "severity": null,
+      "screenshots": [
+        "cp-18a-manutencion-empty.png",
+        "cp-18b-currency-proof-validation.png",
+        "cp-18c-travel-date-validation.png",
+        "cp-18d-assets-pct-validation.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-19",
+      "section": "D. Creador de Documentos (3 plantillas)",
+      "title": "Cálculo matemático en vivo (Manutención + comprobantes y Distribución de Bienes)",
+      "steps": "Completar montos en Distribución de Bienes y en Manutención Infantil (subiendo los 4 comprobantes PDF de prueba) verificando recálculo y avance.",
+      "expected": "Cálculos exactos en vivo en ambas plantillas y carga correcta de los 4 comprobantes en Manutención para avanzar al Paso 3.",
+      "actual": "Manutención Infantil APROBADO al 100%: cálculo exacto (true: combinado 5,300.00 USD, 60.38%/39.62%, presupuesto 1,430.00 USD, cuota 567.00 USD), 4 PDFs dummies adjuntados (\"Subir comprobantes (4/5)\", visibles en vista previa=true) y avance al Paso 3=true. HALLAZGO EN DISTRIBUCIÓN DE BIENES (CurrencyInput): al intentar sobrescribir el campo #ad-real-estate ya poblado (100,000.00) con 180000 vía focus+fill, el manejador handleFocus restauró 100,000.00; sobre ese monto el recálculo sí fue matemáticamente exacto (true: activos 135,000.00, pasivos 70,000.00, neto 65,000.00, adjudicación 32,500.00 c/u).",
+      "status": "PARCIAL",
+      "severity": "Media",
+      "screenshots": [
+        "cp-19a-manutencion-calc-bug.png",
+        "cp-19b-assets-calc.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-20",
+      "section": "D. Creador de Documentos (3 plantillas)",
+      "title": "Asistente \"Ayúdame a responder\" (cancelar sin cambios y aplicar redacción)",
+      "steps": "En Distribución de Bienes (Paso 3), abrir \"Ayúdame a responder\", cancelar comprobando que no altera el campo, reabrir y confirmar inserción.",
+      "expected": "Cancelar mantiene el campo intacto; confirmar redacta e inserta la cláusula en el textarea y en la vista previa.",
+      "actual": "Tras cancelar: campo vacío=\"\". Tras confirmar: cláusula insertada (417 caracteres) y reflejada en vista previa=true.",
+      "status": "APROBADO",
+      "severity": null,
+      "screenshots": [
+        "cp-20a-helper-modal.png",
+        "cp-20b-helper-applied.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-21",
+      "section": "D. Creador de Documentos (3 plantillas)",
+      "title": "Bloqueo previo, finalización del cuestionario y persistencia en \"Abrir editor avanzado\"",
+      "steps": "Verificar que el editor avanzado no está habilitado antes de finalizar, pulsar \"Finalizar documento\", editar en contentEditable y volver a vista previa.",
+      "expected": "Botón oculto/bloqueado antes de finalizar; los cambios editados directamente persisten en la vista previa.",
+      "actual": "Bloqueado antes de finalizar=true; Cambios editados en editor enriquecido persistidos=true.",
+      "status": "APROBADO",
+      "severity": null,
+      "screenshots": [
+        "cp-21-advanced-editor.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-22",
+      "section": "D. Creador de Documentos (3 plantillas)",
+      "title": "Descarga de PDF real y validación binaria del archivo",
+      "steps": "Pulsar \"Descargar .PDF\", interceptar evento download de Playwright y verificar extensión, peso y cabecera %PDF-.",
+      "expected": "Archivo .pdf válido (> 1 KB) con cabecera %PDF- descargado sin errores.",
+      "actual": "Archivo=\"2026-12_Acuerdo_Distribucion_Bienes_v1_Borrador.pdf\", Tamaño=11818379 bytes, Cabecera=\"%PDF-\".",
+      "status": "APROBADO",
+      "severity": null,
+      "screenshots": [
+        "cp-22-pdf-download.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-23",
+      "section": "D. Creador de Documentos (3 plantillas)",
+      "title": "Guardia de salida / protección ante pérdida de datos sin guardar (modal + F5)",
+      "steps": "Escribir datos sin guardar en un cuestionario, intentar volver a Inicio (ConfirmLeaveModal) y luego recargar (F5) verificando beforeunload.",
+      "expected": "Aparece modal de confirmación al navegar internamente y diálogo beforeunload al recargar con F5.",
+      "actual": "Modal interno=\"¿Seguro que deseas salir?\"; Diálogo beforeunload disparado en F5=true; Valor tras confirmar recarga=\"\" (los datos no guardados se limpian tras aceptar la recarga).",
+      "status": "APROBADO",
+      "severity": null,
+      "screenshots": [
+        "cp-23a-confirm-leave-modal.png",
+        "cp-23b-after-reload.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-24",
+      "section": "D. Creador de Documentos (3 plantillas)",
+      "title": "Firma Electrónica (vacía rechazada, cancelación y trazado en canvas con sello UTC + SHA-256)",
+      "steps": "Confirmar con lienzo vacío, cancelar verificando borrador, reabrir, trazar firma en canvas y confirmar.",
+      "expected": "Rechaza lienzo vacío, cancelar mantiene sin firma y al confirmar estampa imagen + fecha UTC + Hash SHA-256.",
+      "actual": "Error firma vacía=\"Traza tu firma en el recuadro antes de confirmar.\". Sin firma al cancelar=true. Estampado UTC+SHA-256=true.",
+      "status": "APROBADO",
+      "severity": null,
+      "screenshots": [
+        "cp-24a-sig-empty-error.png",
+        "cp-24b-sig-stamped.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-25",
+      "section": "D. Creador de Documentos (3 plantillas)",
+      "title": "Guardar en Bóveda (validación negativa + bóveda nueva QA_TEST + bóveda existente)",
+      "steps": "Probar nombre <3 chars y duplicado al crear bóveda, guardar documento firmado en nueva bóveda QA_TEST_Boveda y guardar borrador de viaje en CoParenta_Familia.",
+      "expected": "Bloquea nombres cortos/duplicados y persiste ambos documentos correctamente en sus bóvedas.",
+      "actual": "Error corto=\"Ingresa un nombre de al menos 3 caracteres para la nueva bóveda.\"; Error duplicado=\"Ya existe una bóveda registrada con ese nombre.\" (genera HTTP 409 en Supabase porque createVault verifica err instanceof Error en lugar de PostgrestError); Guardado en nueva bóveda QA_TEST_Boveda exitoso; Guardado en CoParenta_Familia/Ordinarios exitoso. HALLAZGO REAL EN SaveToVaultModal: al reabrir el modal para un segundo documento, conserva mode=\"new\" en lugar de reiniciar a \"Bóveda existente\" (detectado=true).",
+      "status": "PARCIAL",
+      "severity": "Media",
+      "screenshots": [
+        "cp-25a-vault-modal-negative.png",
+        "cp-25b-save-new-vault.png",
+        "cp-25c-save-existing.png"
+      ],
+      "logs": {
+        "consoleErrors": [
+          {
+            "caseId": "CP-25",
+            "ctx": "principal",
+            "text": "Failed to load resource: the server responded with a status of 409 ()"
+          }
+        ],
+        "consoleWarnings": [
+          {
+            "caseId": "CP-25",
+            "ctx": "principal",
+            "text": "[CoParenta Vault API] Fallback a localStorage en createVault: {code: 23505, details: null, hint: null, message: duplicate key value violates unique constraint \"coparenta_vaults_name_key\"}"
+          }
+        ],
+        "pageErrors": [],
+        "failedRequests": [
+          {
+            "caseId": "CP-25",
+            "ctx": "principal",
+            "status": 409,
+            "url": "https://ccynwgkfwfzdnzlmdnqq.supabase.co/rest/v1/coparenta_vaults?columns=%22name%22%2C%22folders%22%2C%22description%22&select=*"
+          }
+        ]
+      },
+      "details": null
+    },
+    {
+      "id": "CP-26",
+      "section": "E. Home — \"Mis Documentos\" Poblado",
+      "title": "Listado dinámico de documentos creados en Home",
+      "steps": "Volver a / y verificar que los documentos guardados aparezcan con nombre, bóveda, fecha y estado.",
+      "expected": "Ambos documentos QA_TEST listados correctamente con sus bóvedas y estados (Firmado y Borrador).",
+      "actual": "Documento firmado visible=true; Borrador visible=true.",
+      "status": "APROBADO",
+      "severity": null,
+      "screenshots": [
+        "cp-26-home-populated.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-27",
+      "section": "E. Home — \"Mis Documentos\" Poblado",
+      "title": "Acciones directas en Home: Firmar ahora, Compartir, Editar y Ver en Bóveda",
+      "steps": "Firmar el borrador de Permiso de Viaje desde Home, abrir modal Compartir, probar Editar (?docId=) y abrir en Bóveda.",
+      "expected": "Todas las acciones funcionan directamente desde las filas de Home.",
+      "actual": "Firmar ahora desde Home=true; Modal Compartir=true; Editar con ?docId=true; Ver en Bóveda=true.",
+      "status": "APROBADO",
+      "severity": null,
+      "screenshots": [
+        "cp-27a-home-sign.png",
+        "cp-27b-home-share.png",
+        "cp-27c-home-to-vault.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-28",
+      "section": "F. Bóveda Cifrada y Enlace Externo en Tiempo Real",
+      "title": "[Negativo] Desbloqueo con Clave Maestra incorrecta y MFA inválido",
+      "steps": "Probar Clave Maestra incorrecta y luego Clave correcta con MFA inválido (letras y < 6 dígitos).",
+      "expected": "Rechaza ambos intentos con mensajes claros y filtra caracteres no numéricos en el campo MFA.",
+      "actual": "Error Clave Maestra=\"Clave Maestra incorrecta. Verifica tus credenciales e inténtalo de nuevo.\"; MFA \"abc12\" filtrado a \"12\"; Error MFA=\"El código MFA debe contener exactamente 6 dígitos numéricos.\".",
+      "status": "APROBADO",
+      "severity": null,
+      "screenshots": [
+        "cp-28a-wrong-masterkey.png",
+        "cp-28b-invalid-mfa.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-29",
+      "section": "F. Bóveda Cifrada y Enlace Externo en Tiempo Real",
+      "title": "Desbloqueo Zero-Knowledge, Autolock, insignias AES-256/TLS 1.3 y descarga Activity Log",
+      "steps": "Desbloquear con CobraTek2026* + 482910, validar Autolock 30 min, insignias y descargar CSV del Activity Log.",
+      "expected": "Bóveda desbloqueada con insignias, temporizador Autolock activo y archivo CSV de auditoría descargado.",
+      "actual": "AES-256/TLS 1.3=true; Autolock=true; CSV=\"CoParenta_Activity_Log_2026-12-17.csv\" (6 líneas, VAULT_UNLOCKED=true).",
+      "status": "APROBADO",
+      "severity": null,
+      "screenshots": [
+        "cp-29-vault-unlocked.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-30",
+      "section": "F. Bóveda Cifrada y Enlace Externo en Tiempo Real",
+      "title": "Crear nueva bóveda, subir archivo y renombrar validando Protocolo CobraTEK (AAAA-MM_)",
+      "steps": "Probar duplicado de bóveda, crear QA_TEST_Boveda_2, subir archivo local, intentar renombrar sin AAAA-MM_ y luego renombrar cumpliendo el formato.",
+      "expected": "Rechaza duplicados y nombres inválidos; permite crear bóveda, subir y renombrar conforme al protocolo.",
+      "actual": "Error duplicado=\"Ya existe una bóveda registrada con ese nombre.\"; Nueva bóveda=true; Error renombre=\"Formato inválido según Protocolo CobraTEK: el nombre debe iniciar con AAAA-MM_ seguido de caracteres válidos (ejemplo: 2026-04_Acuerdo_v2_Firmado.pdf).\"; Renombre válido=true.",
+      "status": "APROBADO",
+      "severity": null,
+      "screenshots": [
+        "cp-30a-rename-invalid.png",
+        "cp-30b-vault-ops.png"
+      ],
+      "logs": {
+        "consoleErrors": [
+          {
+            "caseId": "CP-30",
+            "ctx": "principal",
+            "text": "Failed to load resource: the server responded with a status of 409 ()"
+          }
+        ],
+        "consoleWarnings": [
+          {
+            "caseId": "CP-30",
+            "ctx": "principal",
+            "text": "[CoParenta Vault API] Fallback a localStorage en createVault: {code: 23505, details: null, hint: null, message: duplicate key value violates unique constraint \"coparenta_vaults_name_key\"}"
+          }
+        ],
+        "pageErrors": [],
+        "failedRequests": [
+          {
+            "caseId": "CP-30",
+            "ctx": "principal",
+            "status": 409,
+            "url": "https://ccynwgkfwfzdnzlmdnqq.supabase.co/rest/v1/coparenta_vaults?columns=%22name%22%2C%22folders%22%2C%22description%22&select=*"
+          }
+        ]
+      },
+      "details": null
+    },
+    {
+      "id": "CP-31",
+      "section": "F. Bóveda Cifrada y Enlace Externo en Tiempo Real",
+      "title": "Visor de PDF interno y firma de documento pendiente dentro de la Bóveda",
+      "steps": "Abrir visor modal de un expediente, cerrarlo y firmar un borrador directamente en la bóveda.",
+      "expected": "Visor muestra contenido y huella SHA-256; la firma interna actualiza el estado a Firmado.",
+      "actual": "Visor PDF abierto=true; Firma interna aplicada=true.",
+      "status": "APROBADO",
+      "severity": null,
+      "screenshots": [
+        "cp-31a-pdf-viewer.png",
+        "cp-31b-vault-sign.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-32",
+      "section": "F. Bóveda Cifrada y Enlace Externo en Tiempo Real",
+      "title": "Bloqueo manual inmediato (\"Bloquear ahora\")",
+      "steps": "Pulsar \"Bloquear ahora\" y verificar que la bóveda exija nuevamente Clave Maestra y MFA.",
+      "expected": "Regresa inmediatamente a la pantalla de desbloqueo Zero-Knowledge.",
+      "actual": "Pantalla de credenciales restaurada tras bloqueo manual=true.",
+      "status": "APROBADO",
+      "severity": null,
+      "screenshots": [
+        "cp-32-vault-relocked.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-33",
+      "section": "F. Bóveda Cifrada y Enlace Externo en Tiempo Real",
+      "title": "Colaboradores internos (Viewer/Editor, correo inválido) y control de permisos por rol",
+      "steps": "Validar correo inválido, invitar Viewer y Editor en Colaboradores internos y comprobar restricciones del perfil Dra. Elena Méndez.",
+      "expected": "Rechaza correos inválidos, agrega colaboradores y restringe acciones de escritura/gestión al rol Lectora.",
+      "actual": "Validación correo inválido=true; Invitados Viewer y Editor agregados=true (persistidos solo en estado React, no en tabla BD). Como Dra. Elena: Subir deshabilitado=true, Crear bóveda oculto=true, Renombrar oculto=true.",
+      "status": "APROBADO",
+      "severity": "Baja",
+      "screenshots": [
+        "cp-33a-collaborators.png",
+        "cp-33b-elena-vault-perms.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": null
+    },
+    {
+      "id": "CP-34",
+      "section": "F. Bóveda Cifrada y Enlace Externo en Tiempo Real",
+      "title": "Enlace externo (documento + bóveda), código de 6 chars, revocación Realtime en vivo (2 contextos) y token inválido",
+      "steps": "Generar enlace de documento (Editor) y de bóveda (Viewer), abrir en contexto incógnito limpio, probar código erróneo, código válido + descarga PDF, revocación en vivo sin recargar y token inexistente.",
+      "expected": "Rechaza código erróneo, desbloquea con permiso correcto, descarga PDF, bloquea en vivo (<60s) al revocar y deniega token inexistente.",
+      "actual": "Código erróneo rechazado=\"Código de seguridad incorrecto. Verifica las letras mayúsculas, minúsculas y números.\". Documento desbloqueado en contexto incógnito (Modo Edición) + PDF descargado=1934663 bytes. Revocación en vivo SIN recargar vía Supabase Realtime=true (latencia real=341 ms), confirmado tras recargar=true. Enlace de bóveda completa (Modo Solo Lectura)=true. Token inexistente denegado=true. HALLAZGO DE RED (2 respuestas HTTP 400): el primer POST a coparenta_shared_links envió la columna \"permission\" aún no aplicada en Supabase remoto y la app resolvió con reintento automático codificando el permiso en el prefijo del token (cp-e-/cp-v-).",
+      "status": "PARCIAL",
+      "severity": "Media",
+      "screenshots": [
+        "cp-34a-links-generated.png",
+        "cp-34b-wrong-code.png",
+        "cp-34c-doc-link-unlocked.png",
+        "cp-34d-realtime-revoked.png",
+        "cp-34e-vault-link-unlocked.png",
+        "cp-34f-invalid-token.png"
+      ],
+      "logs": {
+        "consoleErrors": [
+          {
+            "caseId": "CP-34",
+            "ctx": "principal",
+            "text": "Failed to load resource: the server responded with a status of 400 ()"
+          },
+          {
+            "caseId": "CP-34",
+            "ctx": "principal",
+            "text": "Failed to load resource: the server responded with a status of 400 ()"
+          }
+        ],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": [
+          {
+            "caseId": "CP-34",
+            "ctx": "principal",
+            "status": 400,
+            "url": "https://ccynwgkfwfzdnzlmdnqq.supabase.co/rest/v1/coparenta_shared_links?columns=%22token%22%2C%22scope%22%2C%22vault_name%22%2C%22document_id%22%2C%22file_name%22%2C%22security_code%22%2C%22expires_at%22%2C%22is_active%22%2C%22permission%22&select=*"
+          },
+          {
+            "caseId": "CP-34",
+            "ctx": "principal",
+            "status": 400,
+            "url": "https://ccynwgkfwfzdnzlmdnqq.supabase.co/rest/v1/coparenta_shared_links?columns=%22token%22%2C%22scope%22%2C%22vault_name%22%2C%22document_id%22%2C%22file_name%22%2C%22security_code%22%2C%22expires_at%22%2C%22is_active%22%2C%22permission%22&select=*"
+          }
+        ]
+      },
+      "details": {
+        "docPublicUrl": "http://127.0.0.1:4173/#/shared/cp-e-buhl5c4zy8mjbwif",
+        "docCode": "GgE5vz",
+        "vaultPublicUrl": "http://127.0.0.1:4173/#/shared/cp-v-d4x3fgpg4qjvjb7f",
+        "vaultCode": "oWoKZm",
+        "revokeLatencyMs": 341,
+        "extPdfSize": 1934663,
+        "liveRevoked": true,
+        "revokedAfterReload": true,
+        "vaultLinkOk": true,
+        "invalidTokenOk": true
+      }
+    },
+    {
+      "id": "CP-35",
+      "section": "G. Responsividad y Accesibilidad",
+      "title": "Responsividad y ergonomía visual (Desktop 1440x900 vs Móvil 390x844)",
+      "steps": "Medir scrollWidth vs clientWidth y capturar Home, Creador (preview ON/OFF) y Bóveda en Desktop y Móvil.",
+      "expected": "0 desbordamiento horizontal (scrollWidth <= clientWidth) y disposición legible en ambas resoluciones.",
+      "actual": "Desktop Home (1440x900): 1440/1440px (overflow=false) | Mobile Home (390x844): 432/390px (overflow=true) | Mobile Builder ON (390x844): 390/390px (overflow=false) | Mobile Builder OFF (390x844): 390/390px (overflow=false) | Mobile Vault (390x844): 390/390px (overflow=false)",
+      "status": "PARCIAL",
+      "severity": "Media",
+      "screenshots": [
+        "cp-35a-desktop-home.png",
+        "cp-35b-mobile-home.png",
+        "cp-35c-mobile-builder.png",
+        "cp-35d-mobile-vault.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": [
+        {
+          "view": "Desktop Home (1440x900)",
+          "overflowX": false,
+          "sw": 1440,
+          "cw": 1440
+        },
+        {
+          "view": "Mobile Home (390x844)",
+          "overflowX": true,
+          "sw": 432,
+          "cw": 390
+        },
+        {
+          "view": "Mobile Builder ON (390x844)",
+          "overflowX": false,
+          "sw": 390,
+          "cw": 390
+        },
+        {
+          "view": "Mobile Builder OFF (390x844)",
+          "overflowX": false,
+          "sw": 390,
+          "cw": 390
+        },
+        {
+          "view": "Mobile Vault (390x844)",
+          "overflowX": false,
+          "sw": 390,
+          "cw": 390
+        }
+      ]
+    },
+    {
+      "id": "CP-36",
+      "section": "G. Responsividad y Accesibilidad",
+      "title": "Auditoría WCAG 2.1 AA (@axe-core/playwright) y navegación por teclado",
+      "steps": "Ejecutar AxeBuilder (wcag2a, wcag2aa, wcag21a, wcag21aa) en Home, Asistente, Creador y Bóveda + probar secuencia Tab.",
+      "expected": "0 violaciones críticas o serias WCAG 2.1 AA y secuencia lógica de foco visible por teclado.",
+      "actual": "Total violaciones Axe en 4 vistas: 5. Detalle: Home=1 (color-contrast[serious:11]) | Asistente IA=1 (color-contrast[serious:1]) | Creador Manutención=2 (color-contrast[serious:12], scrollable-region-focusable[serious:1]) | Bóveda Desbloqueada=1 (color-contrast[serious:14]). Secuencia Tab: button(Elegir) -> a(Manutención InfantilAportes ) -> a(Permiso de ViajeAutorización) -> a(Distribución de BienesActivo) -> button(Elegir plantilla) -> a(Iniciar consulta).",
+      "status": "FALLIDO",
+      "severity": "Alta",
+      "screenshots": [
+        "cp-36-a11y-focus.png"
+      ],
+      "logs": {
+        "consoleErrors": [],
+        "consoleWarnings": [],
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "details": {
+        "axeSummary": [
+          {
+            "view": "Home",
+            "violationsCount": 1,
+            "passesCount": 18,
+            "violations": [
+              {
+                "id": "color-contrast",
+                "impact": "serious",
+                "help": "Elements must meet minimum color contrast ratio thresholds",
+                "nodes": 11,
+                "sampleTarget": ".relative > .mt-6.px-4.hover\\:bg-brand-pine-dark > span"
+              }
+            ]
+          },
+          {
+            "view": "Asistente IA",
+            "violationsCount": 1,
+            "passesCount": 19,
+            "violations": [
+              {
+                "id": "color-contrast",
+                "impact": "serious",
+                "help": "Elements must meet minimum color contrast ratio thresholds",
+                "nodes": 1,
+                "sampleTarget": "strong"
+              }
+            ]
+          },
+          {
+            "view": "Creador Manutención",
+            "violationsCount": 2,
+            "passesCount": 25,
+            "violations": [
+              {
+                "id": "color-contrast",
+                "impact": "serious",
+                "help": "Elements must meet minimum color contrast ratio thresholds",
+                "nodes": 12,
+                "sampleTarget": ".hidden"
+              },
+              {
+                "id": "scrollable-region-focusable",
+                "impact": "serious",
+                "help": "Scrollable region must have keyboard access",
+                "nodes": 1,
+                "sampleTarget": ".max-h-\\[760px\\]"
+              }
+            ]
+          },
+          {
+            "view": "Bóveda Desbloqueada",
+            "violationsCount": 1,
+            "passesCount": 18,
+            "violations": [
+              {
+                "id": "color-contrast",
+                "impact": "serious",
+                "help": "Elements must meet minimum color contrast ratio thresholds",
+                "nodes": 14,
+                "sampleTarget": ".hover\\:bg-brand-tint"
+              }
+            ]
+          }
+        ],
+        "focusedTags": [
+          "button(Elegir)",
+          "a(Manutención InfantilAportes )",
+          "a(Permiso de ViajeAutorización)",
+          "a(Distribución de BienesActivo)",
+          "button(Elegir plantilla)",
+          "a(Iniciar consulta)"
+        ]
+      }
+    }
+  ]
+}
