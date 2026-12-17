@@ -10,15 +10,18 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   Check,
   Clock,
   Download,
   Edit2,
+  Edit3,
   Eye,
   FileCheck2,
   Folder,
+  FolderInput,
   FolderLock,
   FolderPlus,
   KeyRound,
@@ -53,6 +56,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
   activeActor,
   vaultController,
 }) => {
+  const navigate = useNavigate();
   const shareController = useShareLinks(vaultController.appendLog);
   const signature = useSignature(activeActor.name, activeActor.roleTitle);
 
@@ -71,16 +75,30 @@ export const VaultView: React.FC<VaultViewProps> = ({
   const [signingDoc, setSigningDoc] = useState<DocumentItem | null>(null);
   const [emailContext, setEmailContext] = useState<EmailDraftContext | null>(null);
 
-  // Creación de nueva bóveda personalizada
+  // Creación, edición y eliminación (CRUD) de bóvedas y carpetas
   const [isCreatingVaultOpen, setIsCreatingVaultOpen] = useState(false);
   const [newVaultName, setNewVaultName] = useState('');
   const [newVaultFolder, setNewVaultFolder] = useState('General');
   const [newVaultError, setNewVaultError] = useState<string | null>(null);
 
-  // Renombrado con validación CobraTEK y confirmación de borrado seguro
+  const [editingVaultId, setEditingVaultId] = useState<string | null>(null);
+  const [editVaultDraft, setEditVaultDraft] = useState('');
+  const [editVaultError, setEditVaultError] = useState<string | null>(null);
+
+  const [addingFolderVaultId, setAddingFolderVaultId] = useState<string | null>(null);
+  const [newFolderDraft, setNewFolderDraft] = useState('');
+  const [newFolderError, setNewFolderError] = useState<string | null>(null);
+
+  const [confirmDeleteVaultId, setConfirmDeleteVaultId] = useState<string | null>(null);
+  const [deleteVaultError, setDeleteVaultError] = useState<string | null>(null);
+
+  // Renombrado, movimiento y confirmación de borrado seguro de documentos
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
   const [renameError, setRenameError] = useState<string | null>(null);
+  const [movingDocId, setMovingDocId] = useState<string | null>(null);
+  const [moveTargetVault, setMoveTargetVault] = useState('');
+  const [moveTargetFolder, setMoveTargetFolder] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const [uploadStatus, setUploadStatus] = useState<string | null>(null);
@@ -176,6 +194,68 @@ export const VaultView: React.FC<VaultViewProps> = ({
       setRenamingId(null);
     } else {
       setRenameError(res.error || 'Error al renombrar.');
+    }
+  };
+
+  const startMovingDoc = (doc: DocumentItem) => {
+    setMovingDocId(doc.id);
+    setMoveTargetVault(doc.vault);
+    setMoveTargetFolder(doc.folder);
+  };
+
+  const submitMoveDoc = async (docId: string) => {
+    const res = await vaultController.moveDocument(docId, moveTargetVault, moveTargetFolder);
+    if (res.ok) {
+      setMovingDocId(null);
+      vaultController.selectVaultAndFolder(moveTargetVault, moveTargetFolder);
+    }
+  };
+
+  const handleRenameVaultSubmit = async (e: React.FormEvent, vaultId: string) => {
+    e.preventDefault();
+    setEditVaultError(null);
+    const trimmed = editVaultDraft.trim();
+    if (!trimmed) {
+      setEditVaultError('Ingresa un nombre para la bóveda.');
+      return;
+    }
+    if (trimmed.length < 3) {
+      setEditVaultError('Debe tener al menos 3 caracteres.');
+      return;
+    }
+    const res = await vaultController.renameVault(vaultId, trimmed);
+    if (res.ok) {
+      setEditingVaultId(null);
+      setEditVaultDraft('');
+    } else {
+      setEditVaultError(res.error || 'No se pudo renombrar la bóveda.');
+    }
+  };
+
+  const handleAddFolderSubmit = async (e: React.FormEvent, vaultId: string) => {
+    e.preventDefault();
+    setNewFolderError(null);
+    const trimmed = newFolderDraft.trim();
+    if (!trimmed) {
+      setNewFolderError('Ingresa el nombre de la carpeta.');
+      return;
+    }
+    const res = await vaultController.addFolderToVault(vaultId, trimmed);
+    if (res.ok) {
+      setAddingFolderVaultId(null);
+      setNewFolderDraft('');
+    } else {
+      setNewFolderError(res.error || 'No se pudo agregar la carpeta.');
+    }
+  };
+
+  const handleConfirmDeleteVault = async (vaultId: string) => {
+    setDeleteVaultError(null);
+    const res = await vaultController.deleteVaultById(vaultId);
+    if (res.ok) {
+      setConfirmDeleteVaultId(null);
+    } else {
+      setDeleteVaultError(res.error || 'No se pudo eliminar la bóveda.');
     }
   };
 
@@ -610,36 +690,169 @@ export const VaultView: React.FC<VaultViewProps> = ({
               </form>
             )}
 
+            {deleteVaultError && (
+              <div
+                role="alert"
+                className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-medium text-rose-800"
+              >
+                {deleteVaultError}
+              </div>
+            )}
+
             <div className="space-y-4">
               {vaultController.vaults.map((vault) => {
                 const isSelectedVault = vaultController.selectedVault === vault.name;
-                return (
-                  <div key={vault.id}>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => vaultController.selectVaultAndFolder(vault.name)}
-                        className={`flex min-w-0 flex-1 items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-bold transition ${
-                          isSelectedVault
-                            ? 'bg-brand-pine text-brand-white'
-                            : 'text-neutral-800 hover:bg-brand-mint/20 hover:text-brand-pine'
-                        }`}
-                      >
-                        <FolderLock className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span className="truncate">{vault.name}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleShareEntireVault(vault.name)}
-                        title={`Compartir bóveda completa ${vault.name}`}
-                        aria-label={`Compartir bóveda completa ${vault.name}`}
-                        className="rounded-xl border border-brand-silver bg-brand-white p-2 text-brand-pine hover:border-brand-emerald hover:bg-brand-mint/20"
-                      >
-                        <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
+                const vaultDocCount = vaultController.documents.filter(
+                  (d) => d.vault === vault.name
+                ).length;
 
-                    <ul className="mt-1.5 space-y-1 pl-3">
+                return (
+                  <div key={vault.id} className="space-y-1.5">
+                    {editingVaultId === vault.id ? (
+                      <form
+                        onSubmit={(e) => handleRenameVaultSubmit(e, vault.id)}
+                        noValidate
+                        className="space-y-1.5 rounded-xl border border-brand-emerald/60 bg-neutral-50 p-2.5"
+                      >
+                        <label
+                          htmlFor={`edit-vault-${vault.id}`}
+                          className="block text-[11px] font-semibold text-neutral-700"
+                        >
+                          Renombrar bóveda *
+                        </label>
+                        <input
+                          id={`edit-vault-${vault.id}`}
+                          type="text"
+                          aria-invalid={Boolean(editVaultError)}
+                          value={editVaultDraft}
+                          onChange={(e) => {
+                            setEditVaultDraft(e.target.value);
+                            if (editVaultError) setEditVaultError(null);
+                          }}
+                          className={`w-full rounded-lg border bg-brand-white px-2 py-1 text-xs focus:outline-none ${
+                            editVaultError
+                              ? 'border-rose-500 ring-2 ring-rose-500/20'
+                              : 'border-brand-silver focus:border-brand-emerald'
+                          }`}
+                        />
+                        {editVaultError && (
+                          <p role="alert" className="text-[11px] font-medium text-rose-700">
+                            {editVaultError}
+                          </p>
+                        )}
+                        <div className="flex justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingVaultId(null);
+                              setEditVaultError(null);
+                            }}
+                            className="rounded-lg border border-brand-silver bg-brand-white px-2 py-1 text-[11px] text-neutral-700"
+                          >
+                            Cancelar
+                          </button>
+                          <button
+                            type="submit"
+                            className="rounded-lg bg-brand-pine px-2.5 py-1 text-[11px] font-semibold text-brand-white hover:bg-brand-pine-dark"
+                          >
+                            Guardar
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => vaultController.selectVaultAndFolder(vault.name)}
+                          className={`flex min-w-0 flex-1 items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-bold transition ${
+                            isSelectedVault
+                              ? 'bg-brand-pine text-brand-white'
+                              : 'text-neutral-800 hover:bg-brand-mint/20 hover:text-brand-pine'
+                          }`}
+                        >
+                          <FolderLock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{vault.name}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleShareEntireVault(vault.name)}
+                          title={`Compartir bóveda completa ${vault.name}`}
+                          aria-label={`Compartir bóveda completa ${vault.name}`}
+                          className="rounded-lg border border-brand-silver bg-brand-white p-1.5 text-brand-pine hover:border-brand-emerald hover:bg-brand-mint/20"
+                        >
+                          <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        {activeActor.canManageVault && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingVaultId(vault.id);
+                                setEditVaultDraft(vault.name);
+                                setEditVaultError(null);
+                                setConfirmDeleteVaultId(null);
+                              }}
+                              title={`Renombrar bóveda ${vault.name}`}
+                              aria-label={`Renombrar bóveda ${vault.name}`}
+                              className="rounded-lg border border-brand-silver bg-brand-white p-1.5 text-neutral-700 hover:border-brand-emerald hover:text-brand-pine"
+                            >
+                              <Edit2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setConfirmDeleteVaultId(vault.id);
+                                setDeleteVaultError(null);
+                                setEditingVaultId(null);
+                              }}
+                              title={`Eliminar bóveda ${vault.name}`}
+                              aria-label={`Eliminar bóveda ${vault.name}`}
+                              className="rounded-lg border border-brand-silver bg-brand-white p-1.5 text-neutral-700 hover:border-rose-400 hover:text-rose-700"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
+
+                    {confirmDeleteVaultId === vault.id && (
+                      <div
+                        role="alertdialog"
+                        aria-label={`Confirmar eliminación de bóveda ${vault.name}`}
+                        className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-[11px] text-rose-900"
+                      >
+                        <p className="font-semibold">
+                          ¿Eliminar bóveda &ldquo;{vault.name}&rdquo;?
+                        </p>
+                        <p className="mt-0.5 text-rose-800">
+                          {vaultDocCount > 0
+                            ? `Se eliminarán también ${vaultDocCount} documento(s) asociados.`
+                            : 'Esta acción no se puede deshacer.'}
+                        </p>
+                        <div className="mt-2 flex justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConfirmDeleteVaultId(null);
+                              setDeleteVaultError(null);
+                            }}
+                            className="rounded-lg border border-brand-silver bg-brand-white px-2 py-1 font-semibold text-neutral-700"
+                          >
+                            Cancelar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleConfirmDeleteVault(vault.id)}
+                            className="rounded-lg bg-rose-700 px-2.5 py-1 font-semibold text-white hover:bg-rose-800"
+                          >
+                            Sí, eliminar
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <ul className="mt-1 space-y-1 pl-3">
                       {vault.folders.map((folder) => {
                         const isActive =
                           isSelectedVault && vaultController.selectedFolder === folder;
@@ -670,6 +883,71 @@ export const VaultView: React.FC<VaultViewProps> = ({
                           </li>
                         );
                       })}
+
+                      {activeActor.canManageVault && (
+                        <li>
+                          {addingFolderVaultId === vault.id ? (
+                            <form
+                              onSubmit={(e) => handleAddFolderSubmit(e, vault.id)}
+                              noValidate
+                              className="mt-1 space-y-1.5 rounded-lg border border-brand-silver bg-neutral-50 p-2"
+                            >
+                              <input
+                                type="text"
+                                aria-label="Nombre de nueva carpeta"
+                                aria-invalid={Boolean(newFolderError)}
+                                value={newFolderDraft}
+                                onChange={(e) => {
+                                  setNewFolderDraft(e.target.value);
+                                  if (newFolderError) setNewFolderError(null);
+                                }}
+                                placeholder="Nombre de carpeta"
+                                className={`w-full rounded-md border bg-brand-white px-2 py-1 text-[11px] focus:outline-none ${
+                                  newFolderError
+                                    ? 'border-rose-500 ring-2 ring-rose-500/20'
+                                    : 'border-brand-silver focus:border-brand-emerald'
+                                }`}
+                              />
+                              {newFolderError && (
+                                <p role="alert" className="text-[10px] font-medium text-rose-700">
+                                  {newFolderError}
+                                </p>
+                              )}
+                              <div className="flex justify-end gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setAddingFolderVaultId(null);
+                                    setNewFolderError(null);
+                                  }}
+                                  className="rounded border border-brand-silver bg-white px-2 py-0.5 text-[10px] text-neutral-700"
+                                >
+                                  Cancelar
+                                </button>
+                                <button
+                                  type="submit"
+                                  className="rounded bg-brand-pine px-2 py-0.5 text-[10px] font-semibold text-white"
+                                >
+                                  Agregar
+                                </button>
+                              </div>
+                            </form>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAddingFolderVaultId(vault.id);
+                                setNewFolderDraft('');
+                                setNewFolderError(null);
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-brand-steel hover:text-brand-pine"
+                            >
+                              <Plus className="h-3 w-3" aria-hidden="true" />
+                              Nueva carpeta
+                            </button>
+                          )}
+                        </li>
+                      )}
                     </ul>
                   </div>
                 );
@@ -774,7 +1052,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                   return (
                     <div
                       key={doc.id}
-                      className="flex flex-col justify-between gap-3 py-3.5 sm:flex-row sm:items-center"
+                      className="flex flex-col justify-between gap-3 py-3.5 sm:flex-row sm:flex-wrap sm:items-center"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
@@ -860,18 +1138,41 @@ export const VaultView: React.FC<VaultViewProps> = ({
                           className="inline-flex items-center gap-1 rounded-xl border border-brand-silver bg-brand-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:border-brand-emerald hover:text-brand-pine"
                         >
                           <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                          Ver PDF
+                          Ver
                         </button>
 
-                        {activeActor.canManageVault && (
+                        {activeActor.canEditDocuments && doc.template_type && (
                           <button
                             type="button"
-                            onClick={() => startRenaming(doc)}
+                            onClick={() =>
+                              navigate(`/crear-documento/${doc.template_type}?edit=${doc.id}`)
+                            }
                             className="inline-flex items-center gap-1 rounded-xl border border-brand-silver bg-brand-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:border-brand-emerald hover:text-brand-pine"
                           >
-                            <Edit2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            Renombrar
+                            <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+                            Editar
                           </button>
+                        )}
+
+                        {activeActor.canManageVault && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => startRenaming(doc)}
+                              className="inline-flex items-center gap-1 rounded-xl border border-brand-silver bg-brand-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:border-brand-emerald hover:text-brand-pine"
+                            >
+                              <Edit2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              Renombrar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => startMovingDoc(doc)}
+                              className="inline-flex items-center gap-1 rounded-xl border border-brand-silver bg-brand-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:border-brand-emerald hover:text-brand-pine"
+                            >
+                              <FolderInput className="h-3.5 w-3.5" aria-hidden="true" />
+                              Mover
+                            </button>
+                          </>
                         )}
 
                         <button
@@ -940,6 +1241,58 @@ export const VaultView: React.FC<VaultViewProps> = ({
                             </button>
                           ))}
                       </div>
+
+                      {movingDocId === doc.id && (
+                        <div className="mt-2 flex w-full flex-wrap items-center gap-2 rounded-xl border border-brand-emerald/50 bg-neutral-50 px-3 py-2 text-xs">
+                          <span className="font-semibold text-brand-pine">Mover a:</span>
+                          <select
+                            aria-label="Seleccionar bóveda destino"
+                            value={moveTargetVault}
+                            onChange={(e) => {
+                              const nextV = e.target.value;
+                              setMoveTargetVault(nextV);
+                              const found = vaultController.vaults.find((v) => v.name === nextV);
+                              setMoveTargetFolder(found?.folders[0] || 'General');
+                            }}
+                            className="rounded-lg border border-brand-silver bg-brand-white px-2 py-1 text-xs"
+                          >
+                            {vaultController.vaults.map((v) => (
+                              <option key={v.id} value={v.name}>
+                                {v.name}
+                              </option>
+                            ))}
+                          </select>
+                          <select
+                            aria-label="Seleccionar carpeta destino"
+                            value={moveTargetFolder}
+                            onChange={(e) => setMoveTargetFolder(e.target.value)}
+                            className="rounded-lg border border-brand-silver bg-brand-white px-2 py-1 text-xs"
+                          >
+                            {(
+                              vaultController.vaults.find((v) => v.name === moveTargetVault)
+                                ?.folders || ['General']
+                            ).map((f) => (
+                              <option key={f} value={f}>
+                                {f}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => submitMoveDoc(doc.id)}
+                            className="rounded-lg bg-brand-pine px-2.5 py-1 font-semibold text-white hover:bg-brand-pine-dark"
+                          >
+                            Guardar ubicación
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setMovingDocId(null)}
+                            className="rounded-lg border border-brand-silver bg-white px-2 py-1 text-neutral-700"
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      )}
                     </div>
                   );
                 })

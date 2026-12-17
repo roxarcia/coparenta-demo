@@ -14,6 +14,7 @@ import {
   ArrowRight,
   ChevronDown,
   Edit3,
+  Eye,
   FilePlus2,
   FileText,
   FolderLock,
@@ -23,8 +24,10 @@ import {
   Plane,
   Scale,
   Share2,
+  Trash2,
   Users,
 } from 'lucide-react';
+import { DocumentViewerModal } from '../components/DocumentViewerModal';
 import { CoParentaBrandMark } from '../components/Navbar';
 import { EmailDraftContext, SendEmailModal } from '../components/SendEmailModal';
 import { ShareDocumentModal, ShareTarget } from '../components/ShareDocumentModal';
@@ -69,6 +72,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const [isCreatePinned, setIsCreatePinned] = useState(false);
   const isCreateMenuOpen = isCreateHovered || isCreatePinned;
   const [signingDoc, setSigningDoc] = useState<DocumentItem | null>(null);
+  const [viewingDoc, setViewingDoc] = useState<DocumentItem | null>(null);
+  const [confirmDeleteDocId, setConfirmDeleteDocId] = useState<string | null>(null);
   const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null);
   const [emailContext, setEmailContext] = useState<EmailDraftContext | null>(null);
 
@@ -394,6 +399,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
                         <button
                           type="button"
+                          onClick={() => setViewingDoc(doc)}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-brand-silver bg-brand-soft px-3 py-1.5 text-xs font-semibold text-neutral-800 hover:border-brand-pine hover:text-brand-pine"
+                        >
+                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                          Ver
+                        </button>
+
+                        <button
+                          type="button"
                           onClick={() => handleOpenEmailForDoc(doc)}
                           className="inline-flex items-center gap-1.5 rounded-xl border border-brand-silver bg-brand-soft px-3 py-1.5 text-xs font-semibold text-neutral-800 hover:border-brand-pine hover:text-brand-pine"
                         >
@@ -429,6 +443,46 @@ export const HomeView: React.FC<HomeViewProps> = ({
                           <FolderLock className="h-3.5 w-3.5" aria-hidden="true" />
                           Ver en Bóveda
                         </button>
+
+                        {activeActor.canManageVault &&
+                          (confirmDeleteDocId === doc.id ? (
+                            <div
+                              role="alertdialog"
+                              aria-label={`Confirmar eliminación de ${doc.file_name}`}
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1"
+                            >
+                              <span className="text-[11px] font-semibold text-rose-800">
+                                ¿Eliminar?
+                              </span>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await vaultController.deleteDocument(doc);
+                                  setConfirmDeleteDocId(null);
+                                }}
+                                className="rounded-lg bg-rose-700 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-rose-800"
+                              >
+                                Sí
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteDocId(null)}
+                                className="rounded-lg border border-brand-silver bg-brand-white px-2 py-0.5 text-[11px] text-neutral-700"
+                              >
+                                No
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteDocId(doc.id)}
+                              aria-label={`Eliminar ${doc.file_name}`}
+                              title="Eliminar documento"
+                              className="inline-flex items-center gap-1 rounded-xl border border-brand-silver bg-brand-white px-2.5 py-1.5 text-xs font-semibold text-neutral-700 hover:border-rose-400 hover:text-rose-700"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          ))}
                       </div>
                     </div>
                   );
@@ -438,6 +492,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
           )}
         </section>
       </div>
+
+      <DocumentViewerModal document={viewingDoc} onClose={() => setViewingDoc(null)} />
 
       <SignatureModal
         isOpen={signature.isSignatureModalOpen}

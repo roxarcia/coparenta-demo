@@ -20,10 +20,12 @@ import {
 import {
   createVault,
   createVaultDocument,
+  deleteVault,
   deleteVaultDocument,
   fetchVaultDocuments,
   fetchVaults,
   renameVaultDocument,
+  updateVault,
   updateVaultDocument,
 } from '../services/vaultApiService';
 import {
@@ -319,6 +321,109 @@ export function useVaultStorage(activeActorName: string) {
     [appendLog]
   );
 
+  const renameVault = useCallback(
+    async (vaultId: string, newName: string) => {
+      const target = vaults.find((v) => v.id === vaultId);
+      if (!target) {
+        return { ok: false, error: 'No se encontró la bóveda.' };
+      }
+      const response = await updateVault(vaultId, target.name, { name: newName });
+      setDataSource(response.source);
+      setLastSecurityMeta(response.securityMeta);
+      if (response.ok && response.data) {
+        const updated = response.data;
+        setVaults((prev) => prev.map((v) => (v.id === vaultId ? updated : v)));
+        setDocuments((prev) =>
+          prev.map((d) => (d.vault === target.name ? { ...d, vault: updated.name } : d))
+        );
+        if (selectedVault === target.name) {
+          setSelectedVault(updated.name);
+        }
+        appendLog('RENAME_VAULT', `${target.name} -> ${updated.name}`, 'OK');
+        return { ok: true };
+      }
+      return { ok: false, error: response.error || 'No se pudo renombrar la bóveda.' };
+    },
+    [vaults, selectedVault, appendLog]
+  );
+
+  const addFolderToVault = useCallback(
+    async (vaultId: string, folderName: string) => {
+      const target = vaults.find((v) => v.id === vaultId);
+      if (!target) return { ok: false, error: 'No se encontró la bóveda.' };
+      const cleanFolder = folderName.trim().replace(/\s+/g, '_');
+      if (cleanFolder.length < 2) {
+        return { ok: false, error: 'Ingresa un nombre de al menos 2 caracteres para la carpeta.' };
+      }
+      if (target.folders.some((f) => f.toLowerCase() === cleanFolder.toLowerCase())) {
+        return { ok: false, error: 'Ya existe una carpeta con ese nombre en esta bóveda.' };
+      }
+      const nextFolders = [...target.folders, cleanFolder];
+      const response = await updateVault(vaultId, target.name, { folders: nextFolders });
+      setDataSource(response.source);
+      setLastSecurityMeta(response.securityMeta);
+      if (response.ok && response.data) {
+        const updated = response.data;
+        setVaults((prev) => prev.map((v) => (v.id === vaultId ? updated : v)));
+        setSelectedVault(updated.name);
+        setSelectedFolder(cleanFolder);
+        appendLog('ADD_VAULT_FOLDER', `${updated.name}/${cleanFolder}`, 'OK');
+        return { ok: true };
+      }
+      return { ok: false, error: response.error || 'No se pudo agregar la carpeta.' };
+    },
+    [vaults, appendLog]
+  );
+
+  const deleteVaultById = useCallback(
+    async (vaultId: string) => {
+      const target = vaults.find((v) => v.id === vaultId);
+      if (!target) return { ok: false, error: 'No se encontró la bóveda.' };
+      if (vaults.length <= 1) {
+        return {
+          ok: false,
+          error: 'Debe existir al menos una bóveda activa en la plataforma.',
+        };
+      }
+      const response = await deleteVault(vaultId, target.name);
+      setDataSource(response.source);
+      setLastSecurityMeta(response.securityMeta);
+      if (response.ok) {
+        const remaining = vaults.filter((v) => v.id !== vaultId);
+        setVaults(remaining);
+        setDocuments((prev) => prev.filter((d) => d.vault !== target.name));
+        if (selectedVault === target.name && remaining.length > 0) {
+          setSelectedVault(remaining[0].name);
+          setSelectedFolder(remaining[0].folders[0] || 'General');
+        }
+        appendLog('DELETE_VAULT', target.name, 'OK');
+        return { ok: true };
+      }
+      return { ok: false, error: response.error || 'No se pudo eliminar la bóveda.' };
+    },
+    [vaults, selectedVault, appendLog]
+  );
+
+  const moveDocument = useCallback(
+    async (docId: string, targetVault: string, targetFolder: string) => {
+      const response = await updateVaultDocument(docId, {
+        vault: targetVault,
+        folder: targetFolder,
+      });
+      setDataSource(response.source);
+      setLastSecurityMeta(response.securityMeta);
+      if (response.ok && response.data) {
+        setDocuments((prev) =>
+          prev.map((d) => (d.id === docId ? response.data! : d))
+        );
+        appendLog('MOVE_DOCUMENT', `${response.data.file_name} -> ${targetVault}/${targetFolder}`, 'OK');
+        return { ok: true };
+      }
+      return { ok: false, error: response.error || 'No se pudo mover el documento.' };
+    },
+    [appendLog]
+  );
+
   const saveDocumentToVault = useCallback(
     async (params: {
       existingId?: string | null;
@@ -610,6 +715,9 @@ export function useVaultStorage(activeActorName: string) {
     selectedFolder,
     selectVaultAndFolder,
     createNewVault,
+    renameVault,
+    addFolderToVault,
+    deleteVaultById,
     documents,
     filteredDocuments,
     isLoadingDocs,
@@ -620,6 +728,7 @@ export function useVaultStorage(activeActorName: string) {
     signExistingDocument,
     uploadLocalFileToVault,
     renameDocument,
+    moveDocument,
     deleteDocument,
     collaborators,
     inviteCollaborator,

@@ -300,6 +300,189 @@ export async function createVault(params: {
 }
 
 /**
+ * Actualiza una bóveda existente (renombrar o agregar/actualizar carpetas).
+ * Si cambia el nombre, sincroniza los documentos y enlaces asociados.
+ */
+export async function updateVault(
+  id: string,
+  oldName: string,
+  patch: {
+    name?: string;
+    folders?: string[];
+    description?: string;
+  }
+): Promise<VaultApiResponse<VaultItem>> {
+  const securityMeta = buildSecurityMeta();
+  const cleanName = patch.name !== undefined ? patch.name.trim().replace(/\s+/g, '_') : undefined;
+
+  if (cleanName !== undefined && cleanName.length < 3) {
+    return {
+      ok: false,
+      data: null,
+      error: 'El nombre de la bóveda debe tener al menos 3 caracteres.',
+      source: isSupabaseConfigured ? 'supabase' : 'localStorage',
+      securityMeta,
+    };
+  }
+
+  const updatePayload: Record<string, unknown> = {};
+  if (cleanName !== undefined) updatePayload.name = cleanName;
+  if (patch.folders !== undefined) updatePayload.folders = patch.folders;
+  if (patch.description !== undefined) updatePayload.description = patch.description;
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      if (cleanName && cleanName.toLowerCase() !== oldName.toLowerCase()) {
+        const { data: dup } = await supabase
+          .from('coparenta_vaults')
+          .select('id')
+          .ilike('name', cleanName)
+          .neq('id', id)
+          .maybeSingle();
+
+        if (dup) {
+          return {
+            ok: false,
+            data: null,
+            error: 'Ya existe otra bóveda con ese nombre.',
+            source: 'supabase',
+            securityMeta,
+          };
+        }
+      }
+
+      const { data, error } = await supabase
+        .from('coparenta_vaults')
+        .update(updatePayload)
+        .eq('id', id)
+        .select('*')
+        .single();
+
+      if (error) throw error;
+
+      if (cleanName && cleanName !== oldName) {
+        await supabase
+          .from('coparenta_documents')
+          .update({ vault: cleanName })
+          .eq('vault', oldName);
+        await supabase
+          .from('coparenta_shared_links')
+          .update({ vault_name: cleanName })
+          .eq('vault_name', oldName);
+      }
+
+      return {
+        ok: true,
+        data: data as VaultItem,
+        source: 'supabase',
+        securityMeta,
+      };
+    } catch (err) {
+      console.warn('[CoParenta Vault API] Fallback a localStorage en updateVault:', err);
+    }
+  }
+
+  const current = readLocalVaults();
+  if (
+    cleanName &&
+    current.some((v) => v.id !== id && v.name.toLowerCase() === cleanName.toLowerCase())
+  ) {
+    return {
+      ok: false,
+      data: null,
+      error: 'Ya existe otra bóveda con ese nombre.',
+      source: 'localStorage',
+      securityMeta,
+    };
+  }
+
+  let updatedVault: VaultItem | null = null;
+  const nextVaults = current.map((v) => {
+    if (v.id !== id) return v;
+    updatedVault = {
+      ...v,
+      name: cleanName ?? v.name,
+      folders: patch.folders ?? v.folders,
+      description: patch.description ?? v.description,
+    };
+    return updatedVault;
+  });
+
+  if (!updatedVault) {
+    return {
+      ok: false,
+      data: null,
+      error: 'No se encontró la bóveda especificada.',
+      source: 'localStorage',
+      securityMeta,
+    };
+  }
+
+  writeLocalVaults(nextVaults);
+
+  if (cleanName && cleanName !== oldName) {
+    const docs = readLocalDocs().map((d) =>
+      d.vault === oldName ? { ...d, vault: cleanName } : d
+    );
+    writeLocalDocs(docs);
+    const links = readLocalLinks().map((l) =>
+      l.vault_name === oldName ? { ...l, vault_name: cleanName } : l
+    );
+    writeLocalLinks(links);
+  }
+
+  return {
+    ok: true,
+    data: updatedVault,
+    source: 'localStorage',
+    securityMeta,
+  };
+}
+
+/**
+ * Elimina una bóveda cifrada junto con sus documentos y enlaces asociados.
+ */
+export async function deleteVault(
+  id: string,
+  vaultName: string
+): Promise<VaultApiResponse<null>> {
+  const securityMeta = buildSecurityMeta();
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      await Promise.all([
+        supabase.from('coparenta_shared_links').delete().eq('vault_name', vaultName),
+        supabase.from('coparenta_documents').delete().eq('vault', vaultName),
+      ]);
+      const { error } = await supabase.from('coparenta_vaults').delete().eq('id', id);
+      if (error) throw error;
+      return {
+        ok: true,
+        data: null,
+        source: 'supabase',
+        securityMeta,
+      };
+    } catch (err) {
+      console.warn('[CoParenta Vault API] Fallback a localStorage en deleteVault:', err);
+    }
+  }
+
+  const nextVaults = readLocalVaults().filter((v) => v.id !== id);
+  writeLocalVaults(nextVaults);
+  const nextDocs = readLocalDocs().filter((d) => d.vault !== vaultName);
+  writeLocalDocs(nextDocs);
+  const nextLinks = readLocalLinks().filter((l) => l.vault_name !== vaultName);
+  writeLocalLinks(nextLinks);
+
+  return {
+    ok: true,
+    data: null,
+    source: 'localStorage',
+    securityMeta,
+  };
+}
+
+/**
  * Obtiene todos los documentos del usuario (sin precarga artificial: inicia en 0).
  */
 export async function fetchVaultDocuments(): Promise<VaultApiResponse<DocumentItem[]>> {
