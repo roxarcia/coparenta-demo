@@ -33,7 +33,7 @@ import { SignatureModal } from '../components/SignatureModal';
 import { usePublicSharedVerification } from '../controllers/useShareLinks';
 import { useSignature } from '../controllers/useSignature';
 import { DocumentItem } from '../models/types';
-import { exportHtmlToPdf } from '../utils/documentExport';
+import { downloadDocumentPdf } from '../utils/documentExport';
 
 export const PublicSharedView: React.FC = () => {
   const { token = '' } = useParams<{ token: string }>();
@@ -77,10 +77,7 @@ export const PublicSharedView: React.FC = () => {
   const handleDownloadPdf = async (doc: DocumentItem) => {
     setDownloadingId(doc.id);
     try {
-      const html =
-        doc.html_content ||
-        `<div style="font-family: Georgia, serif; padding: 24px;"><h1>${doc.file_name}</h1></div>`;
-      await exportHtmlToPdf(html, doc.file_name);
+      await downloadDocumentPdf(doc);
     } finally {
       setDownloadingId(null);
     }

@@ -544,6 +544,17 @@ export function useVaultStorage(activeActorName: string) {
       const finalName = validateCobraTekFileName(sanitized) ? sanitized : `${prefix}${sanitized}`;
       const hash = await computeSha256(`${finalName}|${file.size}|${Date.now()}`);
 
+      let uploadedFileDataUrl: string | null = null;
+      if (file.size <= 4 * 1024 * 1024) {
+        uploadedFileDataUrl = await new Promise<string | null>((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () =>
+            resolve(typeof reader.result === 'string' ? reader.result : null);
+          reader.onerror = () => resolve(null);
+          reader.readAsDataURL(file);
+        });
+      }
+
       const htmlPreview = `
         <div style="font-family: Georgia, serif; padding: 16px; color: #1F2937;">
           <h1 style="font-size: 18px; border-bottom: 2px solid #4F9975; padding-bottom: 8px;">Expediente Cargado en Bóveda Cifrada</h1>
@@ -566,7 +577,13 @@ export function useVaultStorage(activeActorName: string) {
         version: 'v1',
         status: 'Borrador',
         template_type: null,
-        form_data: null,
+        form_data: uploadedFileDataUrl
+          ? {
+              uploadedFileDataUrl,
+              uploadedMimeType: file.type || 'application/pdf',
+              originalFileName: file.name,
+            }
+          : null,
         html_content: htmlPreview,
         signature_data: null,
         hash_sha256: hash,

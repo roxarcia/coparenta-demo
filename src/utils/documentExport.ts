@@ -416,27 +416,53 @@ export function generateAssetDistributionDocumentHtml(
   `;
 }
 
-export async function exportHtmlToPdf(htmlContent: string, fileName: string): Promise<void> {
-  const safeName = fileName.endsWith('.pdf') ? fileName : `${fileName}.pdf`;
+export function dataUrlToBlob(dataUrl: string): Blob {
+  const [header, base64] = dataUrl.split(',');
+  const mimeMatch = header.match(/data:([^;]+);base64/i);
+  const mime = mimeMatch ? mimeMatch[1] : 'application/pdf';
+  const binary = atob(base64 || '');
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mime });
+}
+
+export function downloadBlob(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = fileName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export async function generatePdfBlobFromHtml(htmlContent: string): Promise<Blob> {
   const container = document.createElement('div');
   container.style.position = 'fixed';
   container.style.left = '-9999px';
   container.style.top = '0';
   container.style.width = '794px';
   container.style.background = '#FEFFFE';
-  container.style.padding = '40px';
+  container.style.padding = '44px 48px';
   container.style.boxSizing = 'border-box';
+  container.style.color = '#1F2937';
+  container.style.fontFamily = 'Georgia, "Times New Roman", serif';
+  container.style.fontSize = '14px';
+  container.style.lineHeight = '1.65';
   container.innerHTML = htmlContent;
   document.body.appendChild(container);
 
   try {
     const canvas = await html2canvas(container, {
-      scale: 1.6,
+      scale: 1.8,
       useCORS: true,
       backgroundColor: '#FEFFFE',
     });
 
-    const imgData = canvas.toDataURL('image/jpeg', 0.88);
+    const imgData = canvas.toDataURL('image/jpeg', 0.92);
     const pdf = new jsPDF({
       orientation: 'portrait',
       unit: 'mm',
@@ -446,26 +472,64 @@ export async function exportHtmlToPdf(htmlContent: string, fileName: string): Pr
 
     const pageWidth = pdf.internal.pageSize.getWidth();
     const pageHeight = pdf.internal.pageSize.getHeight();
-    const imgWidth = pageWidth;
+    const margin = 8;
+    const printableWidth = pageWidth - margin * 2;
+    const printableHeight = pageHeight - margin * 2;
+    const imgWidth = printableWidth;
     const imgHeight = (canvas.height * imgWidth) / canvas.width;
 
     let heightLeft = imgHeight;
-    let position = 0;
+    let position = margin;
 
-    pdf.addImage(imgData, 'JPEG', 0, position, imgWidth, imgHeight, undefined, 'FAST');
-    heightLeft -= pageHeight;
+    pdf.addImage(imgData, 'JPEG', margin, position, imgWidth, imgHeight, undefined, 'FAST');
+    heightLeft -= printableHeight;
 
-    while (heightLeft > 0) {
-      position = heightLeft - imgHeight;
+    while (heightLeft > 2) {
+      position = margin - (imgHeight - heightLeft);
       pdf.addPage();
-      pdf.addImage(imgData, 'JPEG', 0, position, imgWidth, imgHeight, undefined, 'FAST');
-      heightLeft -= pageHeight;
+      pdf.addImage(imgData, 'JPEG', margin, position, imgWidth, imgHeight, undefined, 'FAST');
+      heightLeft -= printableHeight;
     }
 
-    pdf.save(safeName);
+    return pdf.output('blob');
   } finally {
     document.body.removeChild(container);
   }
+}
+
+export async function exportHtmlToPdf(htmlContent: string, fileName: string): Promise<void> {
+  const safeName = fileName.endsWith('.pdf') ? fileName : `${fileName}.pdf`;
+  const blob = await generatePdfBlobFromHtml(htmlContent);
+  downloadBlob(blob, safeName);
+}
+
+export async function downloadDocumentPdf(doc: {
+  file_name: string;
+  vault?: string;
+  folder?: string;
+  html_content?: string | null;
+  form_data?: Record<string, unknown> | null;
+}): Promise<void> {
+  const safeName = doc.file_name.endsWith('.pdf') ? doc.file_name : `${doc.file_name}.pdf`;
+  const uploadedUrl =
+    typeof doc.form_data?.uploadedFileDataUrl === 'string'
+      ? doc.form_data.uploadedFileDataUrl
+      : null;
+
+  if (uploadedUrl && uploadedUrl.startsWith('data:application/pdf')) {
+    const blob = dataUrlToBlob(uploadedUrl);
+    downloadBlob(blob, safeName);
+    return;
+  }
+
+  const html =
+    doc.html_content ||
+    `<div style="font-family: Georgia, serif; padding: 20px;"><h1>${escapeHtml(
+      doc.file_name
+    )}</h1><p>Documento cifrado en CoParenta (${escapeHtml(doc.vault || '')}/${escapeHtml(
+      doc.folder || ''
+    )}).</p></div>`;
+  await exportHtmlToPdf(html, safeName);
 }
 
 export function exportHtmlToDocx(htmlContent: string, fileName: string): void {

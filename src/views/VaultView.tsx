@@ -702,9 +702,6 @@ export const VaultView: React.FC<VaultViewProps> = ({
             <div className="space-y-4">
               {vaultController.vaults.map((vault) => {
                 const isSelectedVault = vaultController.selectedVault === vault.name;
-                const vaultDocCount = vaultController.documents.filter(
-                  (d) => d.vault === vault.name
-                ).length;
 
                 return (
                   <div key={vault.id} className="space-y-1.5">
@@ -813,42 +810,6 @@ export const VaultView: React.FC<VaultViewProps> = ({
                             </button>
                           </>
                         )}
-                      </div>
-                    )}
-
-                    {confirmDeleteVaultId === vault.id && (
-                      <div
-                        role="alertdialog"
-                        aria-label={`Confirmar eliminación de bóveda ${vault.name}`}
-                        className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-[11px] text-rose-900"
-                      >
-                        <p className="font-semibold">
-                          ¿Eliminar bóveda &ldquo;{vault.name}&rdquo;?
-                        </p>
-                        <p className="mt-0.5 text-rose-800">
-                          {vaultDocCount > 0
-                            ? `Se eliminarán también ${vaultDocCount} documento(s) asociados.`
-                            : 'Esta acción no se puede deshacer.'}
-                        </p>
-                        <div className="mt-2 flex justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setConfirmDeleteVaultId(null);
-                              setDeleteVaultError(null);
-                            }}
-                            className="rounded-lg border border-brand-silver bg-brand-white px-2 py-1 font-semibold text-neutral-700"
-                          >
-                            Cancelar
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleConfirmDeleteVault(vault.id)}
-                            className="rounded-lg bg-rose-700 px-2.5 py-1 font-semibold text-white hover:bg-rose-800"
-                          >
-                            Sí, eliminar
-                          </button>
-                        </div>
                       </div>
                     )}
 
@@ -981,6 +942,42 @@ export const VaultView: React.FC<VaultViewProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {activeActor.canManageVault &&
+                  (() => {
+                    const currentVaultObj = vaultController.vaults.find(
+                      (v) => v.name === vaultController.selectedVault
+                    );
+                    if (!currentVaultObj) return null;
+                    return (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingVaultId(currentVaultObj.id);
+                            setEditVaultDraft(currentVaultObj.name);
+                            setEditVaultError(null);
+                            setConfirmDeleteVaultId(null);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-xs font-semibold text-neutral-700 hover:border-brand-pine hover:text-brand-pine"
+                        >
+                          <Edit2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          Renombrar bóveda
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConfirmDeleteVaultId(currentVaultObj.id);
+                            setDeleteVaultError(null);
+                            setEditingVaultId(null);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          Eliminar bóveda
+                        </button>
+                      </>
+                    );
+                  })()}
                 <button
                   type="button"
                   onClick={() => handleShareEntireVault(vaultController.selectedVault)}
@@ -1397,6 +1394,75 @@ export const VaultView: React.FC<VaultViewProps> = ({
       </div>
 
       <DocumentViewerModal document={viewingDoc} onClose={() => setViewingDoc(null)} />
+
+      {confirmDeleteVaultId &&
+        (() => {
+          const targetVault = vaultController.vaults.find(
+            (v) => v.id === confirmDeleteVaultId
+          );
+          if (!targetVault) return null;
+          const docCount = vaultController.documents.filter(
+            (d) => d.vault === targetVault.name
+          ).length;
+          return (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-900/50 p-4 backdrop-blur-sm"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="delete-vault-modal-title"
+            >
+              <div className="w-full max-w-md rounded-2xl border border-brand-silver bg-brand-white p-6 shadow-xl">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-700">
+                    <ShieldAlert className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <h2
+                      id="delete-vault-modal-title"
+                      className="font-title text-sm font-bold text-neutral-900"
+                    >
+                      ¿Eliminar bóveda &ldquo;{targetVault.name}&rdquo;?
+                    </h2>
+                    <p className="mt-1.5 text-xs leading-relaxed text-neutral-600">
+                      {docCount > 0
+                        ? `Esta acción eliminará permanentemente la bóveda junto con sus ${docCount} documento(s) y enlaces compartidos asociados.`
+                        : 'Esta acción eliminará permanentemente esta bóveda cifrada y no se puede deshacer.'}
+                    </p>
+                  </div>
+                </div>
+
+                {deleteVaultError && (
+                  <p
+                    role="alert"
+                    className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800"
+                  >
+                    {deleteVaultError}
+                  </p>
+                )}
+
+                <div className="mt-5 flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmDeleteVaultId(null);
+                      setDeleteVaultError(null);
+                    }}
+                    className="rounded-xl border border-brand-silver bg-brand-white px-4 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleConfirmDeleteVault(targetVault.id)}
+                    className="rounded-xl bg-rose-700 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-800"
+                  >
+                    Sí, eliminar bóveda
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
       <SignatureModal
         isOpen={signature.isSignatureModalOpen}
