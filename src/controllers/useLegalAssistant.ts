@@ -28,11 +28,15 @@ function inferActionCards(prompt: string, mode: AssistantMode): AssistantActionC
   const cards: AssistantActionCard[] = [];
 
   const matchesSupport =
-    /manutenci|aliment|colegio|cuota|ingreso|pens[ií][oó]n|gasto/.test(lower);
+    /manutenci|aliment|colegio|cuota|ingreso|pens[ií][oó]n|gasto|adenda/.test(lower);
   const matchesTravel =
-    /viaj|permiso|pasaporte|vuelo|aeropuerto|salida|vacacion|exterior/.test(lower);
+    /viaj|permiso|pasaporte|vuelo|aeropuerto|salida|vacacion|exterior|colombi|migraci|abuel|apostill/.test(
+      lower
+    );
   const matchesAssets =
-    /bien|patrimoni|casa|vivienda|hipoteca|deuda|activo|pasivo|repart|liquidac/.test(lower);
+    /bien|patrimoni|casa|vivienda|hipoteca|deuda|repart|liquidac|casar|matrimoni|nupcia|separaci/.test(
+      lower
+    );
 
   if (matchesSupport || (!matchesTravel && !matchesAssets && mode === 'crear')) {
     cards.push({
@@ -137,6 +141,45 @@ function buildAssistantResponse(
   }
 
   if (mode === 'consulta') {
+    if (/colombi|migraci[oó]n colombi|leyes colombian|apostill/.test(lower)) {
+      return (
+        `${filesSummary}` +
+        `Qué excelente pregunta hacer esta verificación antes del viaje a Colombia. Te detallo exactamente qué ya cubre tu permiso generado en CoParenta y qué requisitos adicionales exige la normativa colombiana (Ley 1098 de 2006 y Migración Colombia):\n\n` +
+        `1. Lo que ya queda cubierto en tu Permiso de Viaje de CoParenta:\n` +
+        `- Identificación completa del menor, del progenitor que autoriza y del acompañante responsable.\n` +
+        `- Destino específico en Colombia, fechas cerradas de salida y retorno, dirección de hospedaje (por ejemplo, casa de los abuelos), teléfono 24/7 y autorización médica temporal de urgencia.\n\n` +
+        `2. Qué debes sumar para cumplir al 100% con las leyes colombianas y Migración Colombia:\n` +
+        `- Copia auténtica del Registro Civil de Nacimiento del menor (indispensable para acreditar el vínculo con ambos padres en frontera).\n` +
+        `- Si el menor sale desde Colombia o requiere validez migratoria internacional, el permiso firmado debe contar con autenticación notarial (o apostilla/consulado si el progenitor que autoriza firma desde el extranjero). El documento consolidado de CoParenta te entrega el texto exacto y consensuado para llevarlo listo.\n` +
+        `- Llevar copia del documento de identidad del progenitor que autoriza, pasaporte vigente del menor, tiquetes de ida y regreso y póliza de seguro médico internacional.\n\n` +
+        `Recomendación práctica: consolida ahora el Permiso de Viaje en CoParenta, envíaselo al otro progenitor mediante un enlace compartido con permiso de Edición y Firma para que lo revise y estampe su firma, y guarda la versión final junto a los soportes en tu bóveda.`
+      );
+    }
+
+    if (/casar|matrimoni|nupcia|separaci[oó]n de bienes|nueva pareja/.test(lower)) {
+      return (
+        `${filesSummary}` +
+        `Qué buena decisión organizar esto con tranquilidad antes de iniciar una nueva etapa matrimonial. Dejar todo separado y claro protege tanto a tu nueva familia como el bienestar de tu hijo:\n\n` +
+        `1. Por qué conviene formalizar la separación de bienes previos antes de casarte:\n` +
+        `- Evita que activos o deudas adquiridos en tu relación anterior (inmuebles, ahorros, vehículos o hipotecas) se mezclen con la nueva sociedad conyugal.\n` +
+        `- Deja constancia escrita y verificable de que ambas partes liquidaron sus bienes comunes sin reclamos pendientes.\n\n` +
+        `2. Qué debes reunir para dejarlo listo hoy en CoParenta:\n` +
+        `- El valor estimado de cada bien común y el saldo real de las deudas vigentes para calcular el patrimonio neto repartible.\n` +
+        `- El porcentaje o adjudicación acordada para cada parte y los plazos de entrega o escrituración.\n\n` +
+        `Puedes abrir directamente la tarjeta de Distribución de Bienes de abajo: calculará el balance neto automáticamente y podrás resguardar el acuerdo firmado en una bóveda patrimonial independiente.`
+      );
+    }
+
+    if (/adenda|modific|ajuste|revisi[oó]n de acuerdo/.test(lower)) {
+      return (
+        `${filesSummary}` +
+        `Cuando las circunstancias cambian con el tiempo (por ejemplo, un ajuste de colegiatura o nuevos gastos escolares), lo recomendable no es borrar el acuerdo original sino conservar el historial completo:\n\n` +
+        `- Mantén el acuerdo inicial firmado intacto en tu bóveda (versión v1) y sube o genera la modificación como una adenda cronológica (AAAA-MM_Adenda_..._v2_Firmado.pdf).\n` +
+        `- Así ambos progenitores y cualquier mediador podrán verificar la evolución exacta de los compromisos con sello SHA-256 y fecha.\n\n` +
+        `Si deseas recalcular la cuota actualizada, abre el formulario de Manutención Infantil abajo.`
+      );
+    }
+
     if (/manutenci|aliment|cuota|colegio|pens[ií][oó]n|gasto/.test(lower)) {
       return (
         `${filesSummary}` +
