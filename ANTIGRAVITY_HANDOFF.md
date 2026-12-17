@@ -108,7 +108,8 @@ La lógica de negocio vive estrictamente en `models`, `services`, `controllers` 
 3. `42ee56d` — Logo personalizado y favicon, Home limpio sin menciones a Supabase, selector de perfiles solo por nombre, chat IA cercano sin API externa, toggle con flechas, validaciones, confirmación al salir y modal de envío de correo.
 4. `d87e5f7` — Rediseño de alto contraste con banner unicolor `#4F9975`, título **CoParenta** con sombra, Navbar simplificado sin barra central, reemplazo de *Analizar Documento* por *Mis Documentos* y chatbot enfocado sin pestañas extra.
 5. `436af3c` — Eliminación de textos de demo/autocompletar en el desbloqueo de la Bóveda (mantiene internamente `CobraTek2026*` + cualquier MFA de 6 dígitos) y estabilización del Chat IA con contenedor de altura fija y scroll interno suave.
-6. Última actualización — Paleta fija oficial Verde Pino CobraTEK (`#4F9975` / `#6CB892` / `#F2F6F4`, sin conmutador de temas) y aumento de escala tipográfica global (`html` hasta `18.5px` en escritorio + contenedores `max-w-7xl` / `max-w-5xl`) para aprovechar mejor toda la pantalla.
+6. `f785f58` — Eliminación del selector de paletas y ampliación del layout (`max-w-7xl` / `max-w-5xl`).
+7. Última actualización — Escala tipográfica web estándar (`16px`), verde pino más saturado (`#2E935D` / `#227348` / `#46B97A`) con degradado y destello luminoso (`.brand-banner-gradient`) unificado en Home, Asistente, Constructor, Bóveda y Portal Público; Navbar sin texto redundante en Home y selector de perfil reducido únicamente a icono de perfil con menú desplegable.
 
 ---
 

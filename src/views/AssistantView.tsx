@@ -55,13 +55,13 @@ export const AssistantView: React.FC<AssistantViewProps> = ({ activeActor }) => 
 
   return (
     <main className="pb-10" aria-label="Asistente de consulta CoParenta">
-      {/* Banner unicolor sobrio */}
-      <section className="bg-brand-pine px-5 pb-14 pt-8 text-brand-white sm:px-8">
+      {/* Banner con degradado y destello */}
+      <section className="brand-banner-gradient px-5 pb-12 pt-7 text-brand-white sm:px-8">
         <div className="mx-auto max-w-5xl">
-          <h1 className="hero-title-shadow font-title text-3xl font-bold text-brand-white sm:text-4xl">
+          <h1 className="hero-title-shadow font-title text-2xl font-bold text-brand-white sm:text-3xl">
             Asistente de Consulta Legal
           </h1>
-          <p className="mt-2 text-base text-white/95">
+          <p className="mt-1.5 text-sm text-white/95 sm:text-base">
             Hola, {activeActor.name}. Cuéntame tu situación con tus palabras y te oriento paso a
             paso.
           </p>
@@ -69,14 +69,14 @@ export const AssistantView: React.FC<AssistantViewProps> = ({ activeActor }) => 
       </section>
 
       {/* Marco único y estable de chat + caja de envío anclada */}
-      <div className="mx-auto -mt-8 max-w-5xl px-5 sm:px-8">
+      <div className="mx-auto -mt-6 max-w-5xl px-5 sm:px-8">
         <div className="flex flex-col overflow-hidden rounded-2xl border border-brand-silver bg-brand-white shadow-lg">
           {/* Área fija con scroll interno para que la altura nunca salte */}
           <div
             ref={scrollContainerRef}
             aria-label="Conversación con el asistente"
             aria-live="polite"
-            className="h-[500px] overflow-y-auto bg-brand-soft/60 p-6 sm:p-7"
+            className="h-[480px] overflow-y-auto bg-brand-soft/60 p-5 sm:p-6"
           >
             {assistant.messages.length === 0 && !assistant.isReasoning ? (
               <div className="flex h-full flex-col items-center justify-center text-center">

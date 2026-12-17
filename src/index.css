@@ -2,36 +2,24 @@
 @tailwind components;
 @tailwind utilities;
 
-/* [ESTILO PERSONALIZABLE] Sistema de diseño oficial CobraTEK (Verde Pino) para CoParenta */
+/* [ESTILO PERSONALIZABLE] Sistema de diseño CobraTEK — Verde saturado con destello y escala web real (16px) */
 @layer base {
   :root {
-    --color-brand-pine: 79 153 117;       /* #4F9975 */
-    --color-brand-pine-dark: 59 122 91;   /* #3B7A5B */
-    --color-brand-emerald: 108 184 146;   /* #6CB892 */
-    --color-brand-mint: 138 205 171;      /* #8ACDAB */
-    --color-brand-steel: 95 107 102;      /* #5F6B66 */
-    --color-brand-silver: 203 213 207;    /* #CBD5CF */
-    --color-brand-surface: 242 246 244;   /* #F2F6F4 */
-    --color-brand-soft: 247 250 248;      /* #F7FAF8 */
-    --color-brand-tint: 232 243 237;      /* #E8F3ED */
-    --color-brand-white: 254 255 254;     /* #FEFFFE */
+    --color-brand-pine: 46 147 93;        /* #2E935D — Verde pino más saturado (0% azul) */
+    --color-brand-pine-dark: 34 115 72;   /* #227348 — Hover y borde profundo */
+    --color-brand-emerald: 70 185 122;    /* #46B97A — Esmeralda vibrante */
+    --color-brand-mint: 128 220 169;      /* #80DCA9 — Destello suave */
+    --color-brand-steel: 91 104 97;       /* #5B6861 — Texto secundario */
+    --color-brand-silver: 202 214 207;    /* #CAD6CF — Bordes definidos */
+    --color-brand-surface: 241 246 243;   /* #F1F6F3 — Fondo suave de alto contraste */
+    --color-brand-soft: 247 250 248;      /* #F7FAF8 — Superficie inputs/chips */
+    --color-brand-tint: 229 244 235;      /* #E5F4EB — Tinte verde limpio */
+    --color-brand-white: 254 255 254;     /* #FEFFFE — Blanco puro */
   }
 
-  /* Escala tipográfica más amplia para aprovechar mejor la pantalla */
+  /* Escala tipográfica web estándar (16px) como aplicaciones de producción reales */
   html {
-    font-size: 16.5px;
-  }
-
-  @media (min-width: 768px) {
-    html {
-      font-size: 17.5px;
-    }
-  }
-
-  @media (min-width: 1280px) {
-    html {
-      font-size: 18.5px;
-    }
+    font-size: 16px;
   }
 
   body {
@@ -50,12 +38,25 @@
   }
 }
 
+.brand-navbar-gradient {
+  background-color: #2E935D;
+  background-image: linear-gradient(90deg, #23794B 0%, #2E935D 55%, #37A469 100%);
+}
+
+.brand-banner-gradient {
+  background-color: #2E935D;
+  background-image:
+    radial-gradient(ellipse 62% 95% at 24% 0%, rgba(167, 243, 208, 0.34) 0%, rgba(167, 243, 208, 0) 68%),
+    radial-gradient(ellipse 46% 75% at 84% 12%, rgba(128, 220, 169, 0.24) 0%, rgba(128, 220, 169, 0) 66%),
+    linear-gradient(135deg, #217347 0%, #2E935D 52%, #3EAE71 100%);
+}
+
 .modular-card {
   @apply rounded-2xl border border-brand-silver bg-brand-white shadow-sm transition-all duration-200;
 }
 
 .hero-title-shadow {
-  text-shadow: 0 4px 16px rgba(12, 34, 23, 0.36), 0 2px 4px rgba(12, 34, 23, 0.24);
+  text-shadow: 0 4px 16px rgba(10, 42, 24, 0.36), 0 2px 4px rgba(10, 42, 24, 0.24);
 }
 
 .document-paper {
@@ -63,19 +64,19 @@
 }
 
 .document-paper h1 {
-  @apply text-xl font-bold text-neutral-900;
+  @apply text-lg font-bold text-neutral-900;
 }
 
 .document-paper h2 {
-  @apply mt-5 mb-1.5 text-sm font-bold uppercase tracking-wider text-brand-pine;
+  @apply mt-5 mb-1.5 text-xs font-bold uppercase tracking-wider text-brand-pine;
 }
 
 .document-paper p {
-  @apply mb-3 text-base leading-relaxed text-neutral-800;
+  @apply mb-3 text-sm leading-relaxed text-neutral-800;
 }
 
 .document-paper ul {
-  @apply mb-3 list-disc space-y-1.5 pl-5 text-base text-neutral-800;
+  @apply mb-3 list-disc space-y-1 pl-5 text-sm text-neutral-800;
 }
 
 .doc-placeholder {

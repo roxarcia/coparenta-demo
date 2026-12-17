@@ -183,11 +183,20 @@ export const VaultView: React.FC<VaultViewProps> = ({
   // =========================================================================
   if (!vaultController.isUnlocked) {
     return (
-      <main
-        className="mx-auto flex min-h-[75vh] max-w-xl items-center px-4 py-10 sm:px-6"
-        aria-label="Desbloqueo de Bóveda Cifrada Zero-Knowledge"
-      >
-        <section className="modular-card w-full p-6 shadow-sm sm:p-8">
+      <main className="pb-14" aria-label="Desbloqueo de Bóveda Cifrada Zero-Knowledge">
+        <section className="brand-banner-gradient px-5 pb-16 pt-8 text-center text-brand-white sm:px-8">
+          <div className="mx-auto max-w-2xl">
+            <h1 className="hero-title-shadow font-title text-2xl font-bold text-brand-white sm:text-3xl">
+              Bóveda Cifrada CoParenta
+            </h1>
+            <p className="mt-1.5 text-sm text-white/90">
+              Arquitectura Zero-Knowledge · Acceso protegido con Clave Maestra y MFA
+            </p>
+          </div>
+        </section>
+
+        <div className="mx-auto -mt-10 max-w-xl px-5 sm:px-8">
+        <section className="modular-card w-full p-6 shadow-md sm:p-8">
           <div className="flex items-center gap-3">
             <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-brand-emerald/40 bg-brand-emerald/10 text-brand-pine">
               <Lock className="h-6 w-6" aria-hidden="true" />
@@ -270,13 +279,14 @@ export const VaultView: React.FC<VaultViewProps> = ({
 
             <button
               type="submit"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-pine px-4 py-3 text-sm font-semibold text-brand-white transition hover:bg-brand-emerald"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-pine px-4 py-3 text-sm font-semibold text-brand-white transition hover:bg-brand-pine-dark"
             >
               <Unlock className="h-4 w-4" aria-hidden="true" />
               Desbloquear Bóveda Cifrada
             </button>
           </form>
         </section>
+        </div>
       </main>
     );
   }
@@ -287,19 +297,53 @@ export const VaultView: React.FC<VaultViewProps> = ({
   const activeExternalLinks = shareController.links.filter((l) => l.is_active);
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6" aria-label="Bóveda Cifrada CoParenta">
-      {/* Barra de controles criptográficos */}
+    <main className="pb-12" aria-label="Bóveda Cifrada CoParenta">
+      {/* Banner superior con degradado y destello */}
+      <section className="brand-banner-gradient px-5 pb-12 pt-7 text-brand-white sm:px-8">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="hero-title-shadow font-title text-2xl font-bold text-brand-white sm:text-3xl">
+              Bóveda Cifrada
+            </h1>
+            <p className="mt-1 text-sm text-white/90">
+              Resguardo AES-256 Zero-Knowledge · Organiza bóvedas, firma expedientes y comparte
+              enlaces controlados
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={vaultController.downloadActivityLog}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-semibold text-brand-white transition hover:bg-white/20"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Activity Log ({vaultController.activityLog.length})
+            </button>
+            <button
+              type="button"
+              onClick={vaultController.lockVaultNow}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-white px-3.5 py-1.5 text-xs font-semibold text-brand-pine shadow-sm transition hover:bg-brand-tint"
+            >
+              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+              Bloquear ahora
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <div className="mx-auto -mt-6 max-w-7xl px-5 sm:px-8">
+      {/* Barra de estado criptográfico */}
       <section
         aria-label="Controles de seguridad de la bóveda"
-        className="modular-card mb-6 flex flex-wrap items-center justify-between gap-3 p-4"
+        className="modular-card mb-6 flex flex-wrap items-center justify-between gap-3 p-4 shadow-md"
       >
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-emerald/50 bg-brand-emerald/10 px-3 py-1 text-xs font-semibold text-brand-pine">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-emerald/50 bg-brand-tint px-3 py-1 text-xs font-semibold text-brand-pine">
             <ShieldCheck className="h-4 w-4" aria-hidden="true" />
             AES-256 / TLS 1.3
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-silver bg-brand-white px-3 py-1 text-xs font-medium text-neutral-700">
-            <Clock className="h-3.5 w-3.5 text-brand-emerald" aria-hidden="true" />
+            <Clock className="h-3.5 w-3.5 text-brand-pine" aria-hidden="true" />
             Autolock: <strong className="font-mono">{vaultController.autolockFormatted}</strong>
           </span>
           {vaultController.lastSecurityMeta && (
@@ -307,25 +351,6 @@ export const VaultView: React.FC<VaultViewProps> = ({
               API: {vaultController.lastSecurityMeta.requestId}
             </span>
           )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={vaultController.downloadActivityLog}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-brand-silver bg-brand-white px-3 py-1.5 text-xs font-semibold text-neutral-800 hover:border-brand-emerald hover:text-brand-pine"
-          >
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            Descargar Activity Log ({vaultController.activityLog.length})
-          </button>
-          <button
-            type="button"
-            onClick={vaultController.lockVaultNow}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-pine px-3.5 py-1.5 text-xs font-semibold text-brand-white transition hover:bg-brand-emerald"
-          >
-            <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-            Bloquear bóveda ahora
-          </button>
         </div>
       </section>
 
@@ -838,6 +863,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
           vaultController.appendLog('EMAIL_SENT', `${info.to} (${info.resourceLabel})`, 'OK')
         }
       />
+      </div>
     </main>
   );
 };

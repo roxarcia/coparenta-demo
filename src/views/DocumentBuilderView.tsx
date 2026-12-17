@@ -320,80 +320,79 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
   };
 
   return (
-    <main
-      className="mx-auto max-w-7xl px-4 py-6 sm:px-6"
-      aria-label="Constructor de documentos legales"
-    >
-      {/* Cabecera de navegación, selector de plantilla y Toggle con pequeñas flechas */}
-      <section className="mb-6 flex flex-col justify-between gap-4 border-b border-brand-silver pb-5 lg:flex-row lg:items-center">
-        <div>
-          <button
-            type="button"
-            onClick={() => requestLocalNavigation('/')}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-steel hover:text-brand-pine"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            Volver al Inicio
-          </button>
-          <h1 className="mt-1.5 font-title text-2xl font-bold text-brand-pine">
-            {editor.activeTemplate.title}
-          </h1>
-          <p className="mt-0.5 text-xs text-brand-steel">
-            {editor.activeTemplate.subtitle}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Selector rápido entre los 3 documentos */}
-          <div className="flex flex-wrap gap-1 rounded-xl border border-brand-silver bg-neutral-50 p-1">
-            {editor.templates.map((tpl) => {
-              const isActive = tpl.type === editor.activeTemplateType;
-              return (
-                <button
-                  key={tpl.id}
-                  type="button"
-                  onClick={() => {
-                    if (!isActive) requestLocalNavigation(`/crear-documento/${tpl.type}`);
-                  }}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    isActive
-                      ? 'bg-brand-pine text-brand-white'
-                      : 'text-neutral-700 hover:text-brand-pine'
-                  }`}
-                >
-                  {tpl.shortTitle}
-                </button>
-              );
-            })}
+    <main className="pb-12" aria-label="Constructor de documentos legales">
+      {/* Banner superior con degradado y destello consistente */}
+      <section className="brand-banner-gradient px-5 pb-12 pt-7 text-brand-white sm:px-8">
+        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-4 lg:flex-row lg:items-end">
+          <div>
+            <button
+              type="button"
+              onClick={() => requestLocalNavigation('/')}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/85 hover:text-brand-white"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Volver al Inicio
+            </button>
+            <h1 className="hero-title-shadow mt-1.5 font-title text-2xl font-bold text-brand-white sm:text-3xl">
+              {editor.activeTemplate.title}
+            </h1>
+            <p className="mt-1 text-sm text-white/90">
+              {editor.activeTemplate.subtitle}
+            </p>
           </div>
 
-          {/* TOGGLE COMPACTO CON PEQUEÑAS FLECHAS */}
-          <button
-            type="button"
-            role="switch"
-            aria-checked={editor.showPreview}
-            aria-label={
-              editor.showPreview
-                ? 'Ocultar vista previa del documento'
-                : 'Mostrar vista previa del documento'
-            }
-            title={
-              editor.showPreview
-                ? 'Ocultar vista previa'
-                : 'Mostrar vista previa'
-            }
-            onClick={editor.togglePreview}
-            className="inline-flex items-center gap-1 rounded-xl border border-brand-silver bg-brand-white px-2.5 py-2 text-xs font-semibold text-brand-pine transition hover:border-brand-emerald hover:bg-brand-mint/15"
-          >
-            {editor.showPreview ? (
-              <ChevronsRight className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <ChevronsLeft className="h-4 w-4" aria-hidden="true" />
-            )}
-            <span className="hidden sm:inline">Vista previa</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Selector rápido entre los 3 documentos */}
+            <div className="flex flex-wrap gap-1 rounded-xl border border-white/25 bg-white/10 p-1 backdrop-blur-sm">
+              {editor.templates.map((tpl) => {
+                const isActive = tpl.type === editor.activeTemplateType;
+                return (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => {
+                      if (!isActive) requestLocalNavigation(`/crear-documento/${tpl.type}`);
+                    }}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                      isActive
+                        ? 'bg-brand-white text-brand-pine shadow-sm'
+                        : 'text-white/90 hover:bg-white/15 hover:text-brand-white'
+                    }`}
+                  >
+                    {tpl.shortTitle}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* TOGGLE COMPACTO CON PEQUEÑAS FLECHAS */}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={editor.showPreview}
+              aria-label={
+                editor.showPreview
+                  ? 'Ocultar vista previa del documento'
+                  : 'Mostrar vista previa del documento'
+              }
+              title={
+                editor.showPreview ? 'Ocultar vista previa' : 'Mostrar vista previa'
+              }
+              onClick={editor.togglePreview}
+              className="inline-flex items-center gap-1 rounded-xl border border-white/30 bg-brand-white px-3 py-2 text-xs font-semibold text-brand-pine shadow-sm transition hover:bg-brand-tint"
+            >
+              {editor.showPreview ? (
+                <ChevronsRight className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <ChevronsLeft className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span className="hidden sm:inline">Vista previa</span>
+            </button>
+          </div>
         </div>
       </section>
+
+      <div className="mx-auto -mt-6 max-w-7xl px-5 sm:px-8">
 
       {(formValidationError || inlineValidationWarning) && (
         <div
@@ -1531,6 +1530,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
           vaultController.appendLog('EMAIL_SENT', `${info.to} (${info.resourceLabel})`, 'OK')
         }
       />
+      </div>
     </main>
   );
 };

@@ -91,7 +91,7 @@ const AuthenticatedShell: React.FC = () => {
         </Routes>
       </div>
 
-      <footer className="border-t border-brand-silver bg-brand-white py-5 text-center text-sm text-brand-steel">
+      <footer className="border-t border-brand-silver bg-brand-white py-4 text-center text-xs text-brand-steel">
         CoParenta by <strong className="text-brand-pine">CobraTEK</strong> · Cuentas claras
         forjan familias
       </footer>
