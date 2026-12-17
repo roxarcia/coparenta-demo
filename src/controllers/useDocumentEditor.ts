@@ -42,17 +42,19 @@ const MAX_PROOF_ATTACHMENTS = 5;
 
 const STEP_TITLES_BY_TYPE: Record<LegalTemplateType, string[]> = {
   manutencion: [
-    'Partes y datos del menor',
+    'Datos de los progenitores',
+    'Datos del menor',
     'Cálculo de cuota y comprobantes',
     'Condiciones de pago y acuerdos',
   ],
   'permiso-viaje': [
-    'Menor y progenitor autorizante',
+    'Datos del progenitor autorizante',
+    'Datos del menor',
     'Acompañante e itinerario',
     'Autorización médica y notas',
   ],
   'distribucion-bienes': [
-    'Otorgantes y vigencia',
+    'Datos de las partes y vigencia',
     'Inventario de activos y pasivos',
     'Condiciones de adjudicación',
   ],
@@ -108,7 +110,7 @@ export function useDocumentEditor(
     if (existingDocument && existingDocument.id) {
       setEditingDocumentId(existingDocument.id);
       setIsCompleted(true);
-      setCurrentStep(3);
+      setCurrentStep(STEP_TITLES_BY_TYPE[initialType].length);
       const data = existingDocument.form_data;
       if (data && initialType === 'manutencion') {
         setChildSupportForm({
@@ -200,6 +202,60 @@ export function useDocumentEditor(
     return assetDistributionForm as unknown as Record<string, unknown>;
   }, [activeTemplateType, assetDistributionForm, childSupportForm, travelAuthForm]);
 
+  const completionProgress = useMemo(() => {
+    if (isCompleted) return 100;
+    if (activeTemplateType === 'manutencion') {
+      const checks = [
+        Boolean(childSupportForm.custodialParentName.trim()),
+        Boolean(childSupportForm.obligatedParentName.trim()),
+        Boolean(childSupportForm.jurisdiction.trim()),
+        Boolean(childSupportForm.minorName.trim()),
+        Boolean(childSupportForm.minorAge.trim()),
+        Boolean(childSupportForm.custodialParentIncome.trim()),
+        Boolean(childSupportForm.obligatedParentIncome.trim()),
+        childSupportForm.proofAttachments.length > 0,
+        Boolean(childSupportForm.paymentDayOfMonth.trim()),
+        Boolean(childSupportForm.paymentMethod.trim()),
+      ];
+      const filled = checks.filter(Boolean).length;
+      return Math.min(95, Math.round((filled / checks.length) * 100));
+    }
+    if (activeTemplateType === 'permiso-viaje') {
+      const checks = [
+        Boolean(travelAuthForm.authorizingParentName.trim()),
+        Boolean(travelAuthForm.minorName.trim()),
+        Boolean(travelAuthForm.minorDocumentId.trim()),
+        Boolean(travelAuthForm.travelingCompanionName.trim()),
+        Boolean(travelAuthForm.companionRelation.trim()),
+        Boolean(travelAuthForm.companionDocumentId.trim()),
+        Boolean(travelAuthForm.destinationCountryCity.trim()),
+        Boolean(travelAuthForm.departureDate.trim()),
+        Boolean(travelAuthForm.returnDate.trim()),
+        Boolean(travelAuthForm.emergencyPhone.trim()),
+        !travelAuthForm.includeMedicalAuth || Boolean(travelAuthForm.medicalNotes.trim()),
+      ];
+      const filled = checks.filter(Boolean).length;
+      return Math.min(95, Math.round((filled / checks.length) * 100));
+    }
+    const checks = [
+      Boolean(assetDistributionForm.partyAName.trim()),
+      Boolean(assetDistributionForm.partyBName.trim()),
+      Boolean(assetDistributionForm.jurisdiction.trim()),
+      Boolean(assetDistributionForm.effectiveDate.trim()),
+      assetDistributionCalc.hasValues || Boolean(assetDistributionForm.otherAssetsDescription.trim()),
+      Boolean(assetDistributionForm.adjudicationDescription.trim()),
+    ];
+    const filled = checks.filter(Boolean).length;
+    return Math.min(95, Math.round((filled / checks.length) * 100));
+  }, [
+    activeTemplateType,
+    assetDistributionCalc.hasValues,
+    assetDistributionForm,
+    childSupportForm,
+    isCompleted,
+    travelAuthForm,
+  ]);
+
   const validateStep = useCallback(
     (step: number): string | null => {
       if (activeTemplateType === 'manutencion') {
@@ -207,14 +263,17 @@ export function useDocumentEditor(
           if (
             !childSupportForm.custodialParentName.trim() ||
             !childSupportForm.obligatedParentName.trim() ||
-            !childSupportForm.minorName.trim() ||
-            !childSupportForm.minorAge.trim() ||
             !childSupportForm.jurisdiction.trim()
           ) {
-            return 'Completa los nombres de ambos progenitores, los datos del menor y la jurisdicción para continuar.';
+            return 'Completa los nombres de ambos progenitores y la jurisdicción para continuar.';
           }
         }
         if (step === 2) {
+          if (!childSupportForm.minorName.trim() || !childSupportForm.minorAge.trim()) {
+            return 'Completa el nombre completo y la edad del menor para continuar.';
+          }
+        }
+        if (step === 3) {
           const incA = Number(childSupportForm.custodialParentIncome);
           const incB = Number(childSupportForm.obligatedParentIncome);
           if (
@@ -230,7 +289,7 @@ export function useDocumentEditor(
             return 'Adjunta al menos un comprobante de ingresos o de pago de gastos antes de continuar.';
           }
         }
-        if (step === 3) {
+        if (step === 4) {
           const day = Number(childSupportForm.paymentDayOfMonth);
           if (
             !childSupportForm.paymentDayOfMonth.trim() ||
@@ -246,15 +305,16 @@ export function useDocumentEditor(
         }
       } else if (activeTemplateType === 'permiso-viaje') {
         if (step === 1) {
-          if (
-            !travelAuthForm.minorName.trim() ||
-            !travelAuthForm.minorDocumentId.trim() ||
-            !travelAuthForm.authorizingParentName.trim()
-          ) {
-            return 'Completa los datos del menor y el nombre del progenitor autorizante para continuar.';
+          if (!travelAuthForm.authorizingParentName.trim()) {
+            return 'Completa el nombre del progenitor que autoriza el viaje para continuar.';
           }
         }
         if (step === 2) {
+          if (!travelAuthForm.minorName.trim() || !travelAuthForm.minorDocumentId.trim()) {
+            return 'Completa el nombre completo y el pasaporte o documento de identidad del menor.';
+          }
+        }
+        if (step === 3) {
           if (
             !travelAuthForm.travelingCompanionName.trim() ||
             !travelAuthForm.companionRelation.trim() ||
@@ -270,7 +330,7 @@ export function useDocumentEditor(
             return 'La fecha de regreso no puede ser anterior a la fecha de salida.';
           }
         }
-        if (step === 3) {
+        if (step === 4) {
           if (travelAuthForm.includeMedicalAuth && !travelAuthForm.medicalNotes.trim()) {
             return 'Describe las indicaciones médicas o usa "Ayúdame a responder" para completar la cláusula médica.';
           }
@@ -451,6 +511,7 @@ export function useDocumentEditor(
     currentStep,
     totalSteps,
     stepTitles,
+    completionProgress,
     isCompleted,
     stepValidationError,
     setStepValidationError,

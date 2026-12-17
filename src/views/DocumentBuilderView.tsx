@@ -13,7 +13,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowLeft,
@@ -28,6 +28,7 @@ import {
   FileCheck2,
   FileText,
   FolderLock,
+  GripVertical,
   Italic,
   List,
   Lock,
@@ -42,7 +43,6 @@ import {
   Upload,
 } from 'lucide-react';
 import { AiFieldHelperModal } from '../components/AiFieldHelperModal';
-import { ConfirmLeaveModal } from '../components/ConfirmLeaveModal';
 import { CurrencyInput } from '../components/CurrencyInput';
 import { SaveToVaultModal } from '../components/SaveToVaultModal';
 import { EmailDraftContext, SendEmailModal } from '../components/SendEmailModal';
@@ -85,7 +85,6 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
 }) => {
   const { tipo } = useParams<{ tipo: string }>();
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
 
   const templateType = parseTemplateType(tipo);
   const editDocId = searchParams.get('docId');
@@ -104,6 +103,14 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
 
   const richEditorRef = useRef<HTMLDivElement | null>(null);
   const proofInputRef = useRef<HTMLInputElement | null>(null);
+  const splitContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const [leftPanePercent, setLeftPanePercent] = useState<number>(46);
+  const [isResizing, setIsResizing] = useState<boolean>(false);
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
+
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
   const [isSavingVault, setIsSavingVault] = useState(false);
   const [saveReceipt, setSaveReceipt] = useState<{
@@ -112,9 +119,49 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
     fileName: string;
     requestId: string;
   } | null>(null);
-  const [pendingLocalPath, setPendingLocalPath] = useState<string | null>(null);
   const [savedSnapshot, setSavedSnapshot] = useState<string>('');
   const [emailContext, setEmailContext] = useState<EmailDraftContext | null>(null);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const update = () => setIsDesktop(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+
+  useEffect(() => {
+    if (!isResizing) return;
+    const handleMove = (clientX: number) => {
+      const container = splitContainerRef.current;
+      if (!container) return;
+      const rect = container.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const rawPct = ((clientX - rect.left) / rect.width) * 100;
+      const clamped = Math.min(72, Math.max(28, rawPct));
+      setLeftPanePercent(Number(clamped.toFixed(1)));
+    };
+    const onMouseMove = (e: MouseEvent) => handleMove(e.clientX);
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches[0]) handleMove(e.touches[0].clientX);
+    };
+    const onUp = () => setIsResizing(false);
+
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('touchmove', onTouchMove, { passive: true });
+    window.addEventListener('mouseup', onUp);
+    window.addEventListener('touchend', onUp);
+    return () => {
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener('touchend', onUp);
+    };
+  }, [isResizing]);
 
   const currentSnapshot = useMemo(
     () =>
@@ -153,14 +200,6 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [isDirty]);
-
-  const requestLocalNavigation = (targetPath: string) => {
-    if (isDirty) {
-      setPendingLocalPath(targetPath);
-    } else {
-      navigate(targetPath);
-    }
-  };
 
   useEffect(() => {
     if (editor.isAdvancedEditorOpen && richEditorRef.current) {
@@ -302,9 +341,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
     assistant.closeFieldHelper();
   };
 
-  const progressPercent = editor.isCompleted
-    ? 100
-    : Math.round((editor.currentStep / editor.totalSteps) * 100);
+  const progressPercent = editor.completionProgress;
 
   return (
     <main className="pb-12" aria-label="Constructor de documentos">
@@ -312,15 +349,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
       <section className="brand-banner-gradient px-5 pb-14 pt-8 text-brand-white sm:px-8">
         <div className="mx-auto flex max-w-7xl flex-col justify-between gap-4 lg:flex-row lg:items-end">
           <div>
-            <button
-              type="button"
-              onClick={() => requestLocalNavigation('/')}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/90 hover:text-brand-white"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Volver al Inicio
-            </button>
-            <h1 className="hero-title-shadow mt-2 font-title text-3xl font-extrabold text-brand-white sm:text-4xl">
+            <h1 className="hero-title-shadow font-title text-3xl font-extrabold text-brand-white sm:text-4xl">
               {editor.activeTemplate.title}
             </h1>
             <p className="mt-1.5 text-base text-white/95 sm:text-lg">
@@ -402,7 +431,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
           </div>
         )}
 
-        {/* BARRA DE ACCIONES: BLOQUEADA HASTA FINALIZAR EL CUESTIONARIO */}
+        {/* BARRA DE PROGRESO (acciones bloqueadas hasta finalizar el cuestionario) */}
         {!editor.isCompleted ? (
           <div className="mb-6 rounded-2xl border border-brand-silver bg-brand-white p-4 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -412,13 +441,13 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                 </span>
                 <div>
                   <p className="text-xs font-bold text-neutral-900">
-                    Paso {editor.currentStep} de {editor.totalSteps}:{' '}
+                    Progreso del documento:{' '}
                     <span className="text-brand-pine">
                       {editor.stepTitles[editor.currentStep - 1]}
                     </span>
                   </p>
                   <p className="text-xs text-brand-steel">
-                    Finaliza el cuestionario para habilitar edición avanzada, descargas, firma
+                    Completa el cuestionario para habilitar edición avanzada, descargas, firma
                     electrónica y guardado en bóveda.
                   </p>
                 </div>
@@ -428,7 +457,14 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
               </span>
             </div>
 
-            <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-brand-surface">
+            <div
+              role="progressbar"
+              aria-label="Progreso de completado del documento"
+              aria-valuenow={progressPercent}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              className="mt-3 h-2 w-full overflow-hidden rounded-full bg-brand-surface"
+            >
               <div
                 className="h-full rounded-full bg-brand-pine transition-all duration-300"
                 style={{ width: `${progressPercent}%` }}
@@ -529,18 +565,24 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
           </div>
         )}
 
-        {/* DISTRIBUCIÓN ADAPTATIVA SEGÚN EL TOGGLE DE VISTA PREVIA */}
+        {/* DISTRIBUCIÓN REDIMENSIONABLE (RESIZABLE) SEGÚN EL TOGGLE DE VISTA PREVIA */}
         <div
+          ref={splitContainerRef}
           className={
             editor.showPreview
-              ? 'grid grid-cols-1 gap-6 lg:grid-cols-12'
+              ? 'flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-0'
               : 'mx-auto max-w-3xl'
           }
         >
-          {/* PANEL IZQUIERDO: CUESTIONARIO PASO A PASO O RESUMEN COMPLETADO */}
+          {/* PANEL IZQUIERDO: CUESTIONARIO O RESUMEN COMPLETADO */}
           <section
             aria-label="Cuestionario del documento"
-            className={editor.showPreview ? 'space-y-5 lg:col-span-5' : 'space-y-5'}
+            style={
+              editor.showPreview && isDesktop
+                ? { width: `calc(${leftPanePercent}% - 8px)` }
+                : undefined
+            }
+            className="min-w-0 w-full shrink-0 space-y-5"
           >
             {editor.isCompleted ? (
               <div className="modular-card space-y-4 p-6">
@@ -642,29 +684,27 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
               </div>
             ) : (
               <div className="modular-card space-y-5 p-5">
-                {/* Indicador compacto de los 3 pasos */}
+                {/* Encabezado limpio de sección sin etiquetas "Paso X de Y" */}
                 <div className="flex items-center justify-between gap-2 border-b border-brand-silver pb-3.5">
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-brand-pine">
-                      Paso {editor.currentStep} de {editor.totalSteps}
-                    </p>
-                    <h2 className="font-title text-base font-bold text-neutral-900">
-                      {editor.stepTitles[editor.currentStep - 1]}
-                    </h2>
-                  </div>
+                  <h2 className="font-title text-base font-bold text-neutral-900">
+                    {editor.stepTitles[editor.currentStep - 1]}
+                  </h2>
                   <div className="flex items-center gap-1.5" aria-hidden="true">
-                    {[1, 2, 3].map((stepNum) => (
-                      <span
-                        key={stepNum}
-                        className={`h-2.5 w-6 rounded-full transition ${
-                          stepNum < editor.currentStep
-                            ? 'bg-brand-emerald'
-                            : stepNum === editor.currentStep
-                              ? 'bg-brand-pine'
-                              : 'bg-brand-silver/70'
-                        }`}
-                      />
-                    ))}
+                    {editor.stepTitles.map((_, idx) => {
+                      const sectionNum = idx + 1;
+                      return (
+                        <span
+                          key={sectionNum}
+                          className={`h-2 w-5 rounded-full transition ${
+                            sectionNum < editor.currentStep
+                              ? 'bg-brand-emerald'
+                              : sectionNum === editor.currentStep
+                                ? 'bg-brand-pine'
+                                : 'bg-brand-silver/70'
+                          }`}
+                        />
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -679,13 +719,13 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                 )}
 
                 {/* ========================================================== */}
-                {/* PLANTILLA 1: MANUTENCIÓN INFANTIL (3 PASOS)                */}
+                {/* PLANTILLA 1: MANUTENCIÓN INFANTIL (PROGENITORES Y MENOR SEPARADOS) */}
                 {/* ========================================================== */}
                 {editor.activeTemplateType === 'manutencion' && (
                   <>
                     {editor.currentStep === 1 && (
-                      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                        <div className="sm:col-span-2">
+                      <div className="space-y-3.5">
+                        <div>
                           <label
                             htmlFor="cs-custodial-name"
                             className="mb-1 block text-xs font-semibold text-neutral-800"
@@ -706,7 +746,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                           />
                         </div>
 
-                        <div className="sm:col-span-2">
+                        <div>
                           <label
                             htmlFor="cs-obligated-name"
                             className="mb-1 block text-xs font-semibold text-neutral-800"
@@ -728,50 +768,6 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                         </div>
 
                         <div>
-                          <label
-                            htmlFor="cs-minor-name"
-                            className="mb-1 block text-xs font-semibold text-neutral-800"
-                          >
-                            Nombre completo del menor *
-                          </label>
-                          <input
-                            id="cs-minor-name"
-                            type="text"
-                            value={editor.childSupportForm.minorName}
-                            onChange={(e) =>
-                              editor.setChildSupportForm((p) => ({
-                                ...p,
-                                minorName: e.target.value,
-                              }))
-                            }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
-                          />
-                        </div>
-
-                        <div>
-                          <label
-                            htmlFor="cs-minor-age"
-                            className="mb-1 block text-xs font-semibold text-neutral-800"
-                          >
-                            Edad del menor *
-                          </label>
-                          <input
-                            id="cs-minor-age"
-                            type="number"
-                            min={0}
-                            max={25}
-                            value={editor.childSupportForm.minorAge}
-                            onChange={(e) =>
-                              editor.setChildSupportForm((p) => ({
-                                ...p,
-                                minorAge: e.target.value,
-                              }))
-                            }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
-                          />
-                        </div>
-
-                        <div className="sm:col-span-2">
                           <label
                             htmlFor="cs-jurisdiction"
                             className="mb-1 block text-xs font-semibold text-neutral-800"
@@ -795,6 +791,54 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                     )}
 
                     {editor.currentStep === 2 && (
+                      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                        <div className="sm:col-span-2">
+                          <label
+                            htmlFor="cs-minor-name"
+                            className="mb-1 block text-xs font-semibold text-neutral-800"
+                          >
+                            Nombre completo del menor *
+                          </label>
+                          <input
+                            id="cs-minor-name"
+                            type="text"
+                            value={editor.childSupportForm.minorName}
+                            onChange={(e) =>
+                              editor.setChildSupportForm((p) => ({
+                                ...p,
+                                minorName: e.target.value,
+                              }))
+                            }
+                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label
+                            htmlFor="cs-minor-age"
+                            className="mb-1 block text-xs font-semibold text-neutral-800"
+                          >
+                            Edad del menor *
+                          </label>
+                          <input
+                            id="cs-minor-age"
+                            type="number"
+                            min={0}
+                            max={25}
+                            value={editor.childSupportForm.minorAge}
+                            onChange={(e) =>
+                              editor.setChildSupportForm((p) => ({
+                                ...p,
+                                minorAge: e.target.value,
+                              }))
+                            }
+                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {editor.currentStep === 3 && (
                       <div className="space-y-4">
                         <div>
                           <label
@@ -1031,7 +1075,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                       </div>
                     )}
 
-                    {editor.currentStep === 3 && (
+                    {editor.currentStep === 4 && (
                       <div className="space-y-4">
                         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                           <div>
@@ -1115,11 +1159,36 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                 )}
 
                 {/* ========================================================== */}
-                {/* PLANTILLA 2: PERMISO DE VIAJE (3 PASOS)                    */}
+                {/* PLANTILLA 2: PERMISO DE VIAJE (PROGENITOR Y MENOR SEPARADOS) */}
                 {/* ========================================================== */}
                 {editor.activeTemplateType === 'permiso-viaje' && (
                   <>
                     {editor.currentStep === 1 && (
+                      <div className="space-y-3.5">
+                        <div>
+                          <label
+                            htmlFor="tr-authorizing"
+                            className="mb-1 block text-xs font-semibold text-neutral-800"
+                          >
+                            Progenitor que autoriza el viaje *
+                          </label>
+                          <input
+                            id="tr-authorizing"
+                            type="text"
+                            value={editor.travelAuthForm.authorizingParentName}
+                            onChange={(e) =>
+                              editor.setTravelAuthForm((p) => ({
+                                ...p,
+                                authorizingParentName: e.target.value,
+                              }))
+                            }
+                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {editor.currentStep === 2 && (
                       <div className="space-y-3.5">
                         <div>
                           <label
@@ -1159,31 +1228,10 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                             className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
                           />
                         </div>
-
-                        <div>
-                          <label
-                            htmlFor="tr-authorizing"
-                            className="mb-1 block text-xs font-semibold text-neutral-800"
-                          >
-                            Progenitor que autoriza el viaje *
-                          </label>
-                          <input
-                            id="tr-authorizing"
-                            type="text"
-                            value={editor.travelAuthForm.authorizingParentName}
-                            onChange={(e) =>
-                              editor.setTravelAuthForm((p) => ({
-                                ...p,
-                                authorizingParentName: e.target.value,
-                              }))
-                            }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
-                          />
-                        </div>
                       </div>
                     )}
 
-                    {editor.currentStep === 2 && (
+                    {editor.currentStep === 3 && (
                       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                         <div>
                           <label
@@ -1376,7 +1424,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                       </div>
                     )}
 
-                    {editor.currentStep === 3 && (
+                    {editor.currentStep === 4 && (
                       <div className="space-y-4">
                         <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-brand-silver bg-brand-soft px-3.5 py-3 text-xs font-semibold text-neutral-800">
                           <input
@@ -1809,11 +1857,51 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
             )}
           </section>
 
-          {/* PANEL DERECHO: VISTA PREVIA EN VIVO O EDITOR AVANZADO (SOLO SI COMPLETADO) */}
+          {/* DIVISOR REDIMENSIONABLE (RESIZABLE) EN ESCRITORIO */}
+          {editor.showPreview && (
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Ajustar tamaño entre cuestionario y documento"
+              aria-valuenow={Math.round(leftPanePercent)}
+              aria-valuemin={28}
+              aria-valuemax={72}
+              tabIndex={0}
+              title="Arrastra para redimensionar (doble clic para restablecer)"
+              onMouseDown={() => setIsResizing(true)}
+              onTouchStart={() => setIsResizing(true)}
+              onDoubleClick={() => setLeftPanePercent(46)}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowLeft') {
+                  e.preventDefault();
+                  setLeftPanePercent((p) => Math.max(28, p - 4));
+                } else if (e.key === 'ArrowRight') {
+                  e.preventDefault();
+                  setLeftPanePercent((p) => Math.min(72, p + 4));
+                }
+              }}
+              className={`hidden w-4 shrink-0 cursor-col-resize select-none items-center justify-center self-stretch rounded-lg transition lg:flex ${
+                isResizing
+                  ? 'bg-brand-pine/15 text-brand-pine'
+                  : 'text-brand-steel hover:bg-brand-tint hover:text-brand-pine'
+              }`}
+            >
+              <div className="flex h-16 w-2.5 items-center justify-center rounded-full border border-brand-silver bg-brand-white shadow-sm">
+                <GripVertical className="h-3.5 w-3.5" aria-hidden="true" />
+              </div>
+            </div>
+          )}
+
+          {/* PANEL DERECHO: VISTA PREVIA EN VIVO O EDITOR AVANZADO (REDIMENSIONABLE) */}
           {editor.showPreview && (
             <section
               aria-label="Vista previa del documento en vivo"
-              className="space-y-4 lg:col-span-7"
+              style={
+                isDesktop
+                  ? { width: `calc(${100 - leftPanePercent}% - 8px)` }
+                  : undefined
+              }
+              className="min-w-0 w-full flex-1 space-y-4"
             >
               <div className="modular-card overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-silver bg-brand-soft px-5 py-3">
@@ -1974,20 +2062,6 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
         onEmailSent={(info) =>
           vaultController.appendLog('EMAIL_SENT', `${info.to} (${info.resourceLabel})`, 'OK')
         }
-      />
-
-      {/* Modal: Confirmar salida */}
-      <ConfirmLeaveModal
-        isOpen={Boolean(pendingLocalPath)}
-        onCancel={() => setPendingLocalPath(null)}
-        onConfirmLeave={() => {
-          const target = pendingLocalPath;
-          setPendingLocalPath(null);
-          if (target) {
-            onDirtyChange?.(false);
-            navigate(target);
-          }
-        }}
       />
     </main>
   );
