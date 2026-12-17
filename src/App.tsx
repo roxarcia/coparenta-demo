@@ -1,12 +1,13 @@
 /**
  * CoParenta by CobraTEK — Enrutador Principal Multipágina (HashRouter)
- * Incluye guardia de confirmación al salir de un cuestionario con cambios sin guardar.
+ * Gestiona el perfil activo, el selector de paleta visual (Actual vs Bosque Cálido)
+ * y la guardia de confirmación al salir de cuestionarios con cambios sin guardar.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { HashRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { ConfirmLeaveModal } from './components/ConfirmLeaveModal';
-import { Navbar } from './components/Navbar';
+import { Navbar, ThemePalette } from './components/Navbar';
 import { useVaultStorage } from './controllers/useVaultStorage';
 import { ACTORS } from './models/pilotData';
 import { AssistantView } from './views/AssistantView';
@@ -15,14 +16,39 @@ import { HomeView } from './views/HomeView';
 import { PublicSharedView } from './views/PublicSharedView';
 import { VaultView } from './views/VaultView';
 
+const THEME_STORAGE_KEY = 'coparenta_theme_palette_v1';
+
+function readSavedTheme(): ThemePalette {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    return saved === 'propuesta' ? 'propuesta' : 'actual';
+  } catch {
+    return 'actual';
+  }
+}
+
 const AuthenticatedShell: React.FC = () => {
   const navigate = useNavigate();
   const [activeActorId, setActiveActorId] = useState<string>(ACTORS[0].id);
   const [hasUnsavedFormChanges, setHasUnsavedFormChanges] = useState(false);
   const [pendingNavTo, setPendingNavTo] = useState<string | null>(null);
+  const [theme, setTheme] = useState<ThemePalette>(readSavedTheme);
 
   const activeActor = ACTORS.find((a) => a.id === activeActorId) || ACTORS[0];
   const vaultController = useVaultStorage(activeActor.name);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Ignorar si localStorage no está disponible
+    }
+  }, [theme]);
+
+  const handleToggleTheme = () => {
+    setTheme((prev) => (prev === 'actual' ? 'propuesta' : 'actual'));
+  };
 
   const handleAttemptNavigate = (to: string) => {
     if (hasUnsavedFormChanges) {
@@ -33,12 +59,14 @@ const AuthenticatedShell: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F2F6F4]">
+    <div className="flex min-h-screen flex-col bg-brand-surface transition-colors duration-200">
       <Navbar
         actors={ACTORS}
         activeActor={activeActor}
         onSelectActor={setActiveActorId}
         vaultUnlocked={vaultController.isUnlocked}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
         onAttemptNavigate={handleAttemptNavigate}
       />
 
@@ -81,7 +109,7 @@ const AuthenticatedShell: React.FC = () => {
         </Routes>
       </div>
 
-      <footer className="border-t border-[#CBD5CF] bg-brand-white py-4 text-center text-xs text-neutral-600">
+      <footer className="border-t border-brand-silver bg-brand-white py-4 text-center text-xs text-brand-steel">
         CoParenta by <strong className="text-brand-pine">CobraTEK</strong> · Cuentas claras
         forjan familias
       </footer>

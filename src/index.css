@@ -2,23 +2,42 @@
 @tailwind components;
 @tailwind utilities;
 
-/* [ESTILO PERSONALIZABLE] Sistema de diseño CobraTEK con alto contraste para CoParenta */
+/* [ESTILO PERSONALIZABLE] Sistema de 2 paletas CobraTEK (0% azul) conmutables en vivo */
 @layer base {
-  :root {
-    --brand-emerald: #6CB892;
-    --brand-pine: #4F9975;
-    --brand-pine-dark: #3B7A5B;
-    --brand-mint: #8ACDAB;
-    --brand-steel: #5F6B66;
-    --brand-silver: #CBD5CF;
-    --brand-surface: #F2F6F4;
-    --brand-white: #FEFFFE;
+  /* Paleta 1: Actual (Verde Pino CobraTEK) */
+  :root,
+  :root[data-theme='actual'] {
+    --color-brand-pine: 79 153 117;       /* #4F9975 */
+    --color-brand-pine-dark: 59 122 91;   /* #3B7A5B */
+    --color-brand-emerald: 108 184 146;   /* #6CB892 */
+    --color-brand-mint: 138 205 171;      /* #8ACDAB */
+    --color-brand-steel: 95 107 102;      /* #5F6B66 */
+    --color-brand-silver: 203 213 207;    /* #CBD5CF */
+    --color-brand-surface: 242 246 244;   /* #F2F6F4 */
+    --color-brand-soft: 247 250 248;      /* #F7FAF8 */
+    --color-brand-tint: 232 243 237;      /* #E8F3ED */
+    --color-brand-white: 254 255 254;     /* #FEFFFE */
+  }
+
+  /* Paleta 2: Propuesta (Bosque & Arena Cálida — Alto contraste, 0% azul) */
+  :root[data-theme='propuesta'] {
+    --color-brand-pine: 36 82 59;         /* #24523B — Verde bosque profundo */
+    --color-brand-pine-dark: 24 58 41;    /* #183A29 — Verde bosque oscuro */
+    --color-brand-emerald: 74 128 97;     /* #4A8061 — Salvia botánico */
+    --color-brand-mint: 164 201 177;      /* #A4C9B1 — Eucalipto suave */
+    --color-brand-steel: 102 98 90;       /* #66625A — Piedra cálida */
+    --color-brand-silver: 214 208 196;    /* #D6D0C4 — Borde lino/piedra */
+    --color-brand-surface: 246 243 236;   /* #F6F3EC — Arena / marfil cálido */
+    --color-brand-soft: 250 248 244;      /* #FAF8F4 — Crema suave */
+    --color-brand-tint: 233 240 234;      /* #E9F0EA — Tinte salvia suave */
+    --color-brand-white: 255 254 251;     /* #FFFEFB — Blanco cálido */
   }
 
   body {
-    background-color: #F2F6F4;
+    background-color: rgb(var(--color-brand-surface));
     color: #111827;
     font-family: "Cocomat Pro", "Plus Jakarta Sans", "DM Sans", sans-serif;
+    transition: background-color 200ms ease, color 200ms ease;
   }
 
   h1, h2, h3, .font-title {
@@ -26,21 +45,21 @@
   }
 
   :focus-visible {
-    outline: 2px solid #4F9975;
+    outline: 2px solid rgb(var(--color-brand-pine));
     outline-offset: 2px;
   }
 }
 
 .modular-card {
-  @apply rounded-2xl border border-[#CBD5CF] bg-brand-white shadow-sm transition-all duration-200;
+  @apply rounded-2xl border border-brand-silver bg-brand-white shadow-sm transition-all duration-200;
 }
 
 .hero-title-shadow {
-  text-shadow: 0 4px 16px rgba(15, 42, 29, 0.34), 0 2px 4px rgba(15, 42, 29, 0.24);
+  text-shadow: 0 4px 16px rgba(12, 34, 23, 0.38), 0 2px 4px rgba(12, 34, 23, 0.25);
 }
 
 .document-paper {
-  @apply rounded-xl border border-[#CBD5CF] bg-brand-white p-6 sm:p-8 text-neutral-900 shadow-md;
+  @apply rounded-xl border border-brand-silver bg-brand-white p-6 sm:p-8 text-neutral-900 shadow-md;
 }
 
 .document-paper h1 {
@@ -60,9 +79,9 @@
 }
 
 .doc-placeholder {
-  color: #4F9975;
+  color: rgb(var(--color-brand-pine));
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   letter-spacing: 0.04em;
-  border-bottom: 1.5px solid #4F9975;
+  border-bottom: 1.5px solid rgb(var(--color-brand-pine));
   padding: 0 2px;
 }

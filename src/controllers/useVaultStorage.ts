@@ -134,14 +134,14 @@ export function useVaultStorage(activeActorName: string) {
       setUnlockError(null);
       if (masterKey.trim() !== DEMO_MASTER_KEY) {
         setUnlockError(
-          `Clave Maestra incorrecta. Para la demostración utiliza exactamente: ${DEMO_MASTER_KEY}`
+          'Clave Maestra incorrecta. Verifica tus credenciales e inténtalo de nuevo.'
         );
         appendLog('VAULT_UNLOCK_ATTEMPT', 'Clave Maestra inválida', 'DENIED');
         return false;
       }
       if (!/^\d{6}$/.test(mfaCode.trim())) {
         setUnlockError(
-          'El código MFA debe contener exactamente 6 dígitos numéricos (ejemplo: 482910).'
+          'El código MFA debe contener exactamente 6 dígitos numéricos.'
         );
         appendLog('VAULT_MFA_ATTEMPT', 'Formato MFA inválido', 'DENIED');
         return false;

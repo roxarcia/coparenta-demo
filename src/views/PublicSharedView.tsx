@@ -54,8 +54,8 @@ export const PublicSharedView: React.FC = () => {
       : verification.document;
 
   return (
-    <div className="min-h-screen bg-[#F2F6F4]">
-      <header className="border-b border-[#3D7D5E] bg-brand-pine text-brand-white shadow-sm">
+    <div className="min-h-screen bg-brand-surface">
+      <header className="border-b border-brand-pine-dark bg-brand-pine text-brand-white shadow-sm">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-4 sm:px-6">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-white p-1.5 shadow-sm">

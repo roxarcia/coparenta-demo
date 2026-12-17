@@ -218,45 +218,27 @@ export const VaultView: React.FC<VaultViewProps> = ({
 
           <form onSubmit={handleUnlockSubmit} className="mt-6 space-y-4">
             <div>
-              <div className="mb-1 flex items-center justify-between">
-                <label
-                  htmlFor="vault-master-key"
-                  className="text-xs font-semibold uppercase tracking-wider text-neutral-700"
-                >
-                  Clave Maestra de Bóveda
-                </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMasterKeyInput(vaultController.demoMasterKeyHint);
-                    setMfaInput('482910');
-                  }}
-                  className="text-[11px] font-semibold text-brand-pine hover:underline"
-                >
-                  Autocompletar demo
-                </button>
-              </div>
+              <label
+                htmlFor="vault-master-key"
+                className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-neutral-700"
+              >
+                Clave Maestra de Bóveda
+              </label>
               <input
                 id="vault-master-key"
                 type="password"
                 required
                 value={masterKeyInput}
                 onChange={(e) => setMasterKeyInput(e.target.value)}
-                placeholder="Ingresa la Clave Maestra"
-                className="w-full rounded-xl border border-brand-silver bg-brand-white px-3.5 py-2.5 text-sm text-neutral-900 focus:border-brand-emerald"
+                placeholder="Ingresa tu Clave Maestra"
+                className="w-full rounded-xl border border-brand-silver bg-brand-white px-3.5 py-2.5 text-sm text-neutral-900 focus:border-brand-pine"
               />
-              <p className="mt-1.5 text-xs text-brand-steel">
-                Pista para demostración:{' '}
-                <code className="rounded bg-neutral-100 px-1.5 py-0.5 font-mono font-semibold text-neutral-900">
-                  {vaultController.demoMasterKeyHint}
-                </code>
-              </p>
             </div>
 
             <div>
               <label
                 htmlFor="vault-mfa-code"
-                className="mb-1 block text-xs font-semibold uppercase tracking-wider text-neutral-700"
+                className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-neutral-700"
               >
                 Código de Verificación MFA (6 dígitos)
               </label>
@@ -268,11 +250,11 @@ export const VaultView: React.FC<VaultViewProps> = ({
                 required
                 value={mfaInput}
                 onChange={(e) => setMfaInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                placeholder="Ej. 482910"
-                className="w-full rounded-xl border border-brand-silver bg-brand-white px-3.5 py-2.5 font-mono text-sm tracking-[0.25em] text-neutral-900 focus:border-brand-emerald"
+                placeholder="000000"
+                className="w-full rounded-xl border border-brand-silver bg-brand-white px-3.5 py-2.5 font-mono text-sm tracking-[0.25em] text-neutral-900 focus:border-brand-pine"
               />
               <p className="mt-1 text-[11px] text-brand-steel">
-                Para esta demostración, cualquier secuencia de 6 dígitos numéricos es válida.
+                Introduce el código temporal de 6 dígitos generado por tu autenticador.
               </p>
             </div>
 

@@ -189,7 +189,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   onClick={() => setIsCreateMenuOpen((prev) => !prev)}
                   aria-expanded={isCreateMenuOpen}
                   aria-controls="create-doc-submenu"
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#CBD5CF] bg-[#F2F6F4] px-2.5 py-1 text-xs font-semibold text-neutral-800 hover:border-brand-pine hover:text-brand-pine"
+                  className="inline-flex items-center gap-1 rounded-lg border border-brand-silver bg-brand-surface px-2.5 py-1 text-xs font-semibold text-neutral-800 hover:border-brand-pine hover:text-brand-pine"
                 >
                   Elegir
                   <ChevronDown
@@ -216,14 +216,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 isCreateMenuOpen ? 'mt-4 max-h-96 opacity-100' : 'max-h-0 opacity-0'
               }`}
             >
-              <div className="space-y-2 border-t border-[#CBD5CF] pt-3.5">
+              <div className="space-y-2 border-t border-brand-silver pt-3.5">
                 {CREATE_DOC_OPTIONS.map((opt) => {
                   const Icon = opt.icon;
                   return (
                     <Link
                       key={opt.route}
                       to={opt.route}
-                      className="group flex items-start gap-2.5 rounded-xl border border-[#CBD5CF] bg-[#F7FAF8] p-2.5 transition hover:border-brand-pine hover:bg-brand-emerald/15"
+                      className="group flex items-start gap-2.5 rounded-xl border border-brand-silver bg-brand-soft p-2.5 transition hover:border-brand-pine hover:bg-brand-emerald/15"
                     >
                       <Icon
                         className="mt-0.5 h-4 w-4 shrink-0 text-brand-pine"
@@ -249,7 +249,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsCreateMenuOpen(true)}
-                className="mt-6 inline-flex items-center justify-between rounded-xl bg-brand-pine px-4 py-2.5 text-xs font-semibold text-brand-white transition hover:bg-[#3B7A5B]"
+                className="mt-6 inline-flex items-center justify-between rounded-xl bg-brand-pine px-4 py-2.5 text-xs font-semibold text-brand-white transition hover:bg-brand-pine-dark"
               >
                 <span>Elegir plantilla</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -273,7 +273,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </div>
             <Link
               to="/asistente"
-              className="mt-6 inline-flex items-center justify-between rounded-xl bg-brand-pine px-4 py-2.5 text-xs font-semibold text-brand-white transition hover:bg-[#3B7A5B]"
+              className="mt-6 inline-flex items-center justify-between rounded-xl bg-brand-pine px-4 py-2.5 text-xs font-semibold text-brand-white transition hover:bg-brand-pine-dark"
             >
               <span>Iniciar consulta</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -287,7 +287,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-pine text-brand-white shadow-sm">
                   <FolderLock className="h-5 w-5" aria-hidden="true" />
                 </div>
-                <span className="rounded-full bg-[#E8F3ED] px-2.5 py-1 text-[11px] font-bold text-brand-pine">
+                <span className="rounded-full bg-brand-tint px-2.5 py-1 text-[11px] font-bold text-brand-pine">
                   {docsCount} {docsCount === 1 ? 'documento' : 'documentos'}
                 </span>
               </div>
@@ -301,7 +301,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </div>
             <Link
               to="/boveda"
-              className="mt-6 inline-flex items-center justify-between rounded-xl bg-brand-pine px-4 py-2.5 text-xs font-semibold text-brand-white transition hover:bg-[#3B7A5B]"
+              className="mt-6 inline-flex items-center justify-between rounded-xl bg-brand-pine px-4 py-2.5 text-xs font-semibold text-brand-white transition hover:bg-brand-pine-dark"
             >
               <span>Abrir Bóveda Cifrada</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -327,7 +327,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
           {vaultController.documents.length === 0 ? (
             <div className="modular-card flex flex-col items-center justify-center px-6 py-10 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E8F3ED] text-brand-pine">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-tint text-brand-pine">
                 <FileText className="h-6 w-6" aria-hidden="true" />
               </div>
               <p className="mt-3 text-sm font-bold text-neutral-900">
@@ -340,7 +340,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </div>
           ) : (
             <div className="modular-card overflow-hidden shadow-md">
-              <div className="divide-y divide-[#CBD5CF]">
+              <div className="divide-y divide-brand-silver">
                 {vaultController.documents.map((doc) => {
                   const isSigned = doc.status === 'Firmado';
                   const formattedDate = new Date(doc.created_at).toLocaleDateString('es-ES', {
@@ -366,7 +366,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                             className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                               isSigned
                                 ? 'bg-brand-pine text-brand-white'
-                                : 'border border-[#CBD5CF] bg-[#F2F6F4] text-neutral-700'
+                                : 'border border-brand-silver bg-brand-surface text-neutral-700'
                             }`}
                           >
                             {isSigned ? 'Firmado' : 'Borrador'}
@@ -383,7 +383,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                           <button
                             type="button"
                             onClick={() => handleOpenSign(doc)}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-pine px-3 py-1.5 text-xs font-semibold text-brand-white transition hover:bg-[#3B7A5B]"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-pine px-3 py-1.5 text-xs font-semibold text-brand-white transition hover:bg-brand-pine-dark"
                           >
                             <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
                             Firmar ahora
@@ -393,7 +393,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleOpenEmailForDoc(doc)}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBD5CF] bg-[#F7FAF8] px-3 py-1.5 text-xs font-semibold text-neutral-800 hover:border-brand-pine hover:text-brand-pine"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-brand-silver bg-brand-soft px-3 py-1.5 text-xs font-semibold text-neutral-800 hover:border-brand-pine hover:text-brand-pine"
                         >
                           <Mail className="h-3.5 w-3.5" aria-hidden="true" />
                           Enviar correo
@@ -402,7 +402,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleOpenShare(doc)}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBD5CF] bg-[#F7FAF8] px-3 py-1.5 text-xs font-semibold text-neutral-800 hover:border-brand-pine hover:text-brand-pine"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-brand-silver bg-brand-soft px-3 py-1.5 text-xs font-semibold text-neutral-800 hover:border-brand-pine hover:text-brand-pine"
                         >
                           <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
                           Compartir
@@ -412,7 +412,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                           <button
                             type="button"
                             onClick={() => handleEditDocument(doc)}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBD5CF] bg-[#F7FAF8] px-3 py-1.5 text-xs font-semibold text-neutral-800 hover:border-brand-pine hover:text-brand-pine"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-brand-silver bg-brand-soft px-3 py-1.5 text-xs font-semibold text-neutral-800 hover:border-brand-pine hover:text-brand-pine"
                           >
                             <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
                             Editar
@@ -422,7 +422,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleViewInVault(doc)}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-brand-pine bg-[#E8F3ED] px-3 py-1.5 text-xs font-semibold text-brand-pine hover:bg-brand-pine hover:text-brand-white"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-brand-pine bg-brand-tint px-3 py-1.5 text-xs font-semibold text-brand-pine hover:bg-brand-pine hover:text-brand-white"
                         >
                           <FolderLock className="h-3.5 w-3.5" aria-hidden="true" />
                           Ver en Bóveda
