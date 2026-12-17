@@ -57,7 +57,15 @@ export const VaultView: React.FC<VaultViewProps> = ({
   const signature = useSignature(activeActor.name, activeActor.roleTitle);
 
   const [masterKeyInput, setMasterKeyInput] = useState('');
+  const [confirmKeyInput, setConfirmKeyInput] = useState('');
   const [mfaInput, setMfaInput] = useState('');
+  const [authFieldErrors, setAuthFieldErrors] = useState<{
+    key?: string;
+    confirm?: string;
+    mfa?: string;
+  }>({});
+  const [confirmResetMasterKey, setConfirmResetMasterKey] = useState(false);
+  const [confirmRevokeLinkId, setConfirmRevokeLinkId] = useState<string | null>(null);
   const [viewingDoc, setViewingDoc] = useState<DocumentItem | null>(null);
   const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null);
   const [signingDoc, setSigningDoc] = useState<DocumentItem | null>(null);
@@ -87,18 +95,49 @@ export const VaultView: React.FC<VaultViewProps> = ({
 
   const handleUnlockSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const ok = vaultController.unlockVault(masterKeyInput, mfaInput);
-    if (ok) {
+    setAuthFieldErrors({});
+
+    if (!vaultController.hasMasterKey) {
+      const res = vaultController.setupMasterKey(
+        masterKeyInput,
+        confirmKeyInput,
+        mfaInput
+      );
+      if (res.ok) {
+        setMasterKeyInput('');
+        setConfirmKeyInput('');
+        setMfaInput('');
+        setAuthFieldErrors({});
+      } else {
+        setAuthFieldErrors(res.errors);
+      }
+      return;
+    }
+
+    const res = vaultController.unlockVault(masterKeyInput, mfaInput);
+    if (res.ok) {
       setMasterKeyInput('');
       setMfaInput('');
+      setAuthFieldErrors({});
+    } else {
+      setAuthFieldErrors(res.errors);
     }
   };
 
   const handleCreateVaultSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setNewVaultError(null);
+    const trimmed = newVaultName.trim();
+    if (!trimmed) {
+      setNewVaultError('Ingresa un nombre para la nueva bóveda.');
+      return;
+    }
+    if (trimmed.length < 3) {
+      setNewVaultError('El nombre de la bóveda debe tener al menos 3 caracteres.');
+      return;
+    }
     const res = await vaultController.createNewVault({
-      name: newVaultName,
+      name: trimmed,
       folders: [newVaultFolder.trim() || 'General'],
     });
     if (res.ok) {
@@ -204,11 +243,15 @@ export const VaultView: React.FC<VaultViewProps> = ({
               <Lock className="h-6 w-6" aria-hidden="true" />
             </div>
             <div>
-              <h1 className="font-title text-lg font-bold text-brand-pine">
-                Bóveda Cifrada CoParenta
-              </h1>
+              <h2 className="font-title text-lg font-bold text-brand-pine">
+                {vaultController.hasMasterKey
+                  ? 'Desbloquear Bóveda Cifrada'
+                  : 'Crea tu Clave Maestra Zero-Knowledge'}
+              </h2>
               <p className="text-xs text-brand-steel">
-                Arquitectura Zero-Knowledge · Descifrado local en extremo del usuario
+                {vaultController.hasMasterKey
+                  ? 'Ingresa la Clave Maestra que configuraste y tu código MFA de 6 dígitos.'
+                  : 'Define tu propia Clave Maestra personal. Nadie más —ni siquiera CoParenta— podrá leer tus documentos.'}
               </p>
             </div>
           </div>
@@ -227,65 +270,189 @@ export const VaultView: React.FC<VaultViewProps> = ({
             </span>
           </div>
 
-          <form onSubmit={handleUnlockSubmit} className="mt-6 space-y-4">
+          <form onSubmit={handleUnlockSubmit} noValidate className="mt-6 space-y-4">
             <div>
               <label
                 htmlFor="vault-master-key"
                 className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-neutral-700"
               >
-                Clave Maestra de Bóveda
+                {vaultController.hasMasterKey
+                  ? 'Clave Maestra de Bóveda *'
+                  : 'Nueva Clave Maestra (mín. 6 caracteres) *'}
               </label>
               <input
                 id="vault-master-key"
                 type="password"
-                required
+                aria-invalid={Boolean(authFieldErrors.key)}
+                aria-describedby={authFieldErrors.key ? 'vault-master-key-error' : undefined}
                 value={masterKeyInput}
-                onChange={(e) => setMasterKeyInput(e.target.value)}
-                placeholder="Ingresa tu Clave Maestra"
-                className="w-full rounded-xl border border-brand-silver bg-brand-white px-3.5 py-2.5 text-sm text-neutral-900 focus:border-brand-pine"
+                onChange={(e) => {
+                  setMasterKeyInput(e.target.value);
+                  if (authFieldErrors.key) {
+                    setAuthFieldErrors((prev) => ({ ...prev, key: undefined }));
+                  }
+                }}
+                placeholder={
+                  vaultController.hasMasterKey
+                    ? 'Ingresa tu Clave Maestra'
+                    : 'Crea una clave segura personal'
+                }
+                className={`w-full rounded-xl border bg-brand-white px-3.5 py-2.5 text-sm text-neutral-900 focus:outline-none ${
+                  authFieldErrors.key
+                    ? 'border-rose-500 ring-2 ring-rose-500/20'
+                    : 'border-brand-silver focus:border-brand-pine'
+                }`}
               />
+              {authFieldErrors.key && (
+                <p
+                  id="vault-master-key-error"
+                  role="alert"
+                  className="mt-1 text-xs font-medium text-rose-700"
+                >
+                  {authFieldErrors.key}
+                </p>
+              )}
             </div>
+
+            {!vaultController.hasMasterKey && (
+              <div>
+                <label
+                  htmlFor="vault-confirm-master-key"
+                  className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-neutral-700"
+                >
+                  Confirmar Clave Maestra *
+                </label>
+                <input
+                  id="vault-confirm-master-key"
+                  type="password"
+                  aria-invalid={Boolean(authFieldErrors.confirm)}
+                  aria-describedby={
+                    authFieldErrors.confirm ? 'vault-confirm-master-key-error' : undefined
+                  }
+                  value={confirmKeyInput}
+                  onChange={(e) => {
+                    setConfirmKeyInput(e.target.value);
+                    if (authFieldErrors.confirm) {
+                      setAuthFieldErrors((prev) => ({ ...prev, confirm: undefined }));
+                    }
+                  }}
+                  placeholder="Vuelve a escribir tu Clave Maestra"
+                  className={`w-full rounded-xl border bg-brand-white px-3.5 py-2.5 text-sm text-neutral-900 focus:outline-none ${
+                    authFieldErrors.confirm
+                      ? 'border-rose-500 ring-2 ring-rose-500/20'
+                      : 'border-brand-silver focus:border-brand-pine'
+                  }`}
+                />
+                {authFieldErrors.confirm && (
+                  <p
+                    id="vault-confirm-master-key-error"
+                    role="alert"
+                    className="mt-1 text-xs font-medium text-rose-700"
+                  >
+                    {authFieldErrors.confirm}
+                  </p>
+                )}
+              </div>
+            )}
 
             <div>
               <label
                 htmlFor="vault-mfa-code"
                 className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-neutral-700"
               >
-                Código de Verificación MFA (6 dígitos)
+                Código de Verificación MFA (6 dígitos) *
               </label>
               <input
                 id="vault-mfa-code"
                 type="text"
                 inputMode="numeric"
                 maxLength={6}
-                required
+                aria-invalid={Boolean(authFieldErrors.mfa)}
+                aria-describedby={authFieldErrors.mfa ? 'vault-mfa-error' : undefined}
                 value={mfaInput}
-                onChange={(e) => setMfaInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                onChange={(e) => {
+                  setMfaInput(e.target.value.replace(/\D/g, '').slice(0, 6));
+                  if (authFieldErrors.mfa) {
+                    setAuthFieldErrors((prev) => ({ ...prev, mfa: undefined }));
+                  }
+                }}
                 placeholder="000000"
-                className="w-full rounded-xl border border-brand-silver bg-brand-white px-3.5 py-2.5 font-mono text-sm tracking-[0.25em] text-neutral-900 focus:border-brand-pine"
+                className={`w-full rounded-xl border bg-brand-white px-3.5 py-2.5 font-mono text-sm tracking-[0.25em] text-neutral-900 focus:outline-none ${
+                  authFieldErrors.mfa
+                    ? 'border-rose-500 ring-2 ring-rose-500/20'
+                    : 'border-brand-silver focus:border-brand-pine'
+                }`}
               />
-              <p className="mt-1 text-[11px] text-brand-steel">
-                Introduce el código temporal de 6 dígitos generado por tu autenticador.
-              </p>
+              {authFieldErrors.mfa ? (
+                <p
+                  id="vault-mfa-error"
+                  role="alert"
+                  className="mt-1 text-xs font-medium text-rose-700"
+                >
+                  {authFieldErrors.mfa}
+                </p>
+              ) : (
+                <p className="mt-1 text-[11px] text-brand-steel">
+                  Introduce el código temporal de 6 dígitos generado por tu autenticador.
+                </p>
+              )}
             </div>
-
-            {vaultController.unlockError && (
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
-              >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{vaultController.unlockError}</span>
-              </div>
-            )}
 
             <button
               type="submit"
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-pine px-4 py-3 text-sm font-semibold text-brand-white transition hover:bg-brand-pine-dark"
             >
               <Unlock className="h-4 w-4" aria-hidden="true" />
-              Desbloquear Bóveda Cifrada
+              {vaultController.hasMasterKey
+                ? 'Desbloquear Bóveda Cifrada'
+                : 'Guardar Clave Maestra y Entrar'}
             </button>
+
+            {vaultController.hasMasterKey && (
+              <div className="border-t border-brand-silver/70 pt-3 text-center">
+                {!confirmResetMasterKey ? (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmResetMasterKey(true)}
+                    className="text-xs font-medium text-brand-steel underline-offset-2 hover:text-brand-pine hover:underline"
+                  >
+                    ¿Deseas crear o cambiar tu Clave Maestra?
+                  </button>
+                ) : (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-left text-xs text-amber-900">
+                    <p className="font-semibold">
+                      ¿Seguro que deseas restablecer tu Clave Maestra actual?
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-amber-800">
+                      Podrás definir una nueva clave personal inmediatamente.
+                    </p>
+                    <div className="mt-2.5 flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setConfirmResetMasterKey(false)}
+                        className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-neutral-700 hover:bg-neutral-50"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          vaultController.resetMasterKey();
+                          setMasterKeyInput('');
+                          setConfirmKeyInput('');
+                          setMfaInput('');
+                          setAuthFieldErrors({});
+                          setConfirmResetMasterKey(false);
+                        }}
+                        className="rounded-lg bg-brand-pine px-2.5 py-1 text-[11px] font-semibold text-brand-white hover:bg-brand-pine-dark"
+                      >
+                        Sí, crear nueva clave
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </form>
         </section>
         </div>
@@ -382,19 +549,37 @@ export const VaultView: React.FC<VaultViewProps> = ({
             {isCreatingVaultOpen && (
               <form
                 onSubmit={handleCreateVaultSubmit}
+                noValidate
                 className="mb-4 space-y-2 rounded-xl border border-brand-emerald/50 bg-neutral-50 p-3"
               >
                 <label htmlFor="vault-create-name" className="block text-[11px] font-semibold text-neutral-700">
-                  Nombre de la nueva bóveda
+                  Nombre de la nueva bóveda *
                 </label>
                 <input
                   id="vault-create-name"
                   type="text"
-                  required
+                  aria-invalid={Boolean(newVaultError)}
+                  aria-describedby={newVaultError ? 'vault-create-name-error' : undefined}
                   value={newVaultName}
-                  onChange={(e) => setNewVaultName(e.target.value)}
-                  className="w-full rounded-lg border border-brand-silver bg-brand-white px-2.5 py-1.5 text-xs focus:border-brand-emerald"
+                  onChange={(e) => {
+                    setNewVaultName(e.target.value);
+                    if (newVaultError) setNewVaultError(null);
+                  }}
+                  className={`w-full rounded-lg border bg-brand-white px-2.5 py-1.5 text-xs focus:outline-none ${
+                    newVaultError
+                      ? 'border-rose-500 ring-2 ring-rose-500/20'
+                      : 'border-brand-silver focus:border-brand-emerald'
+                  }`}
                 />
+                {newVaultError && (
+                  <p
+                    id="vault-create-name-error"
+                    role="alert"
+                    className="text-[11px] font-medium text-rose-700"
+                  >
+                    {newVaultError}
+                  </p>
+                )}
                 <label htmlFor="vault-create-folder" className="block text-[11px] font-semibold text-neutral-700">
                   Carpeta inicial
                 </label>
@@ -404,11 +589,8 @@ export const VaultView: React.FC<VaultViewProps> = ({
                   value={newVaultFolder}
                   onChange={(e) => setNewVaultFolder(e.target.value)}
                   placeholder="General"
-                  className="w-full rounded-lg border border-brand-silver bg-brand-white px-2.5 py-1.5 text-xs focus:border-brand-emerald"
+                  className="w-full rounded-lg border border-brand-silver bg-brand-white px-2.5 py-1.5 text-xs focus:border-brand-emerald focus:outline-none"
                 />
-                {newVaultError && (
-                  <p className="text-[11px] text-rose-700">{newVaultError}</p>
-                )}
                 <div className="flex justify-end gap-1.5 pt-1">
                   <button
                     type="button"
@@ -819,14 +1001,39 @@ export const VaultView: React.FC<VaultViewProps> = ({
                     </div>
 
                     {activeActor.canRevokeLinks && (
-                      <button
-                        type="button"
-                        onClick={() => shareController.revokeLink(link.id)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800"
-                      >
-                        <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-                        Revocar / Eliminar enlace
-                      </button>
+                      confirmRevokeLinkId === link.id ? (
+                        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5">
+                          <span className="text-[11px] font-semibold text-rose-800">
+                            ¿Revocar este enlace de forma inmediata?
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmRevokeLinkId(null)}
+                            className="rounded-lg border border-brand-silver bg-brand-white px-2.5 py-1 text-[11px] font-semibold text-neutral-700 hover:bg-neutral-50"
+                          >
+                            Cancelar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              shareController.revokeLink(link.id);
+                              setConfirmRevokeLinkId(null);
+                            }}
+                            className="rounded-lg bg-rose-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-800"
+                          >
+                            Sí, revocar
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmRevokeLinkId(link.id)}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800"
+                        >
+                          <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                          Revocar / Eliminar enlace
+                        </button>
+                      )
                     )}
                   </div>
                 ))}

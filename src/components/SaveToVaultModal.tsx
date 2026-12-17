@@ -46,6 +46,8 @@ export const SaveToVaultModal: React.FC<SaveToVaultModalProps> = ({
   const [fileName, setFileName] = useState(suggestedFileName);
   const [newVaultName, setNewVaultName] = useState('');
   const [newFolderName, setNewFolderName] = useState('General');
+  const [newVaultError, setNewVaultError] = useState<string | null>(null);
+  const [fileNameError, setFileNameError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -53,6 +55,8 @@ export const SaveToVaultModal: React.FC<SaveToVaultModalProps> = ({
     setMode('existing');
     setNewVaultName('');
     setNewFolderName('General');
+    setNewVaultError(null);
+    setFileNameError(null);
     setError(null);
     setFileName(suggestedFileName);
     const matchingVault = vaults.find((v) => v.name === defaultVault) || vaults[0];
@@ -80,35 +84,50 @@ export const SaveToVaultModal: React.FC<SaveToVaultModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setNewVaultError(null);
+    setFileNameError(null);
 
-    if (!/^\d{4}-\d{2}_/.test(fileName.trim())) {
-      setError(
-        'El nombre del archivo debe cumplir el Protocolo CobraTEK iniciando con AAAA-MM_.'
+    let hasError = false;
+    const trimmedFile = fileName.trim();
+    if (!trimmedFile) {
+      setFileNameError('Ingresa un nombre para el archivo antes de guardarlo.');
+      hasError = true;
+    } else if (!/^\d{4}-\d{2}_/.test(trimmedFile)) {
+      setFileNameError(
+        'El nombre del archivo debe iniciar con el formato AAAA-MM_ (Protocolo CobraTEK).'
       );
-      return;
+      hasError = true;
     }
+
+    if (mode === 'new') {
+      const trimmedVault = newVaultName.trim();
+      if (!trimmedVault) {
+        setNewVaultError('Ingresa un nombre para la nueva bóveda.');
+        hasError = true;
+      } else if (trimmedVault.length < 3) {
+        setNewVaultError('El nombre de la bóveda debe tener al menos 3 caracteres.');
+        hasError = true;
+      }
+    }
+
+    if (hasError) return;
 
     if (mode === 'existing') {
       await onSaveExisting({
         vault: selectedVault,
         folder: selectedFolder,
-        fileName: fileName.trim(),
+        fileName: trimmedFile,
       });
-      return;
-    }
-
-    if (newVaultName.trim().length < 3) {
-      setError('Ingresa un nombre de al menos 3 caracteres para la nueva bóveda.');
       return;
     }
 
     const res = await onCreateAndSave({
       newVaultName: newVaultName.trim(),
       newFolderName: newFolderName.trim() || 'General',
-      fileName: fileName.trim(),
+      fileName: trimmedFile,
     });
     if (!res.ok) {
-      setError(res.error || 'No se pudo crear la nueva bóveda.');
+      setNewVaultError(res.error || 'No se pudo crear la nueva bóveda.');
     }
   };
 
@@ -147,13 +166,14 @@ export const SaveToVaultModal: React.FC<SaveToVaultModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 p-6">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4 p-6">
           {/* Selector de destino: existente vs nueva bóveda */}
           <div className="grid grid-cols-2 gap-2 rounded-xl border border-brand-silver bg-neutral-50 p-1">
             <button
               type="button"
               onClick={() => {
                 setMode('existing');
+                setNewVaultError(null);
                 setError(null);
               }}
               className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
@@ -169,6 +189,7 @@ export const SaveToVaultModal: React.FC<SaveToVaultModalProps> = ({
               type="button"
               onClick={() => {
                 setMode('new');
+                setNewVaultError(null);
                 setError(null);
               }}
               className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
@@ -232,16 +253,33 @@ export const SaveToVaultModal: React.FC<SaveToVaultModalProps> = ({
                   htmlFor="new-vault-name-input"
                   className="mb-1 block text-xs font-semibold text-neutral-700"
                 >
-                  Nombre de la nueva bóveda
+                  Nombre de la nueva bóveda *
                 </label>
                 <input
                   id="new-vault-name-input"
                   type="text"
-                  required
+                  aria-invalid={Boolean(newVaultError)}
+                  aria-describedby={newVaultError ? 'new-vault-name-error' : undefined}
                   value={newVaultName}
-                  onChange={(e) => setNewVaultName(e.target.value)}
-                  className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-emerald"
+                  onChange={(e) => {
+                    setNewVaultName(e.target.value);
+                    if (newVaultError) setNewVaultError(null);
+                  }}
+                  className={`w-full rounded-xl border bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:outline-none ${
+                    newVaultError
+                      ? 'border-rose-500 ring-2 ring-rose-500/20'
+                      : 'border-brand-silver focus:border-brand-emerald'
+                  }`}
                 />
+                {newVaultError && (
+                  <p
+                    id="new-vault-name-error"
+                    role="alert"
+                    className="mt-1 text-[11px] font-medium text-rose-700"
+                  >
+                    {newVaultError}
+                  </p>
+                )}
               </div>
               <div>
                 <label
@@ -255,7 +293,7 @@ export const SaveToVaultModal: React.FC<SaveToVaultModalProps> = ({
                   type="text"
                   value={newFolderName}
                   onChange={(e) => setNewFolderName(e.target.value)}
-                  className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-emerald"
+                  className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-emerald focus:outline-none"
                 />
               </div>
             </div>
@@ -266,16 +304,33 @@ export const SaveToVaultModal: React.FC<SaveToVaultModalProps> = ({
               htmlFor="save-file-name-input"
               className="mb-1 block text-xs font-semibold text-neutral-700"
             >
-              Nombre de archivo (Protocolo CobraTEK: AAAA-MM_Nombre_vX)
+              Nombre de archivo (Protocolo CobraTEK: AAAA-MM_Nombre_vX) *
             </label>
             <input
               id="save-file-name-input"
               type="text"
-              required
+              aria-invalid={Boolean(fileNameError)}
+              aria-describedby={fileNameError ? 'save-file-name-error' : undefined}
               value={fileName}
-              onChange={(e) => setFileName(e.target.value)}
-              className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 font-mono text-xs text-neutral-900 focus:border-brand-emerald"
+              onChange={(e) => {
+                setFileName(e.target.value);
+                if (fileNameError) setFileNameError(null);
+              }}
+              className={`w-full rounded-xl border bg-brand-white px-3 py-2 font-mono text-xs text-neutral-900 focus:outline-none ${
+                fileNameError
+                  ? 'border-rose-500 ring-2 ring-rose-500/20'
+                  : 'border-brand-silver focus:border-brand-emerald'
+              }`}
             />
+            {fileNameError && (
+              <p
+                id="save-file-name-error"
+                role="alert"
+                className="mt-1 text-[11px] font-medium text-rose-700"
+              >
+                {fileNameError}
+              </p>
+            )}
           </div>
 
           {error && (

@@ -89,10 +89,12 @@ export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
   const defaultExpiry = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
   const [expiresAt, setExpiresAt] = useState(defaultExpiry);
   const [linkPermission, setLinkPermission] = useState<SharePermission>('viewer');
+  const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
 
   useEffect(() => {
     setActiveTab('external');
     setInviteFeedback(null);
+    setConfirmRevokeId(null);
   }, [target]);
 
   if (!target) return null;
@@ -188,6 +190,7 @@ export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
             <div className="space-y-5">
               <form
                 onSubmit={handleInviteSubmit}
+                noValidate
                 className="rounded-xl border border-brand-silver bg-neutral-50 p-4"
               >
                 <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-brand-steel">
@@ -201,11 +204,21 @@ export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
                     <input
                       id="collab-email"
                       type="email"
-                      required
+                      aria-invalid={inviteFeedback?.type === 'err'}
+                      aria-describedby={
+                        inviteFeedback?.type === 'err' ? 'collab-email-error' : undefined
+                      }
                       value={inviteEmail}
-                      onChange={(e) => setInviteEmail(e.target.value)}
+                      onChange={(e) => {
+                        setInviteEmail(e.target.value);
+                        if (inviteFeedback) setInviteFeedback(null);
+                      }}
                       placeholder="correo@dominio.com"
-                      className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-emerald"
+                      className={`w-full rounded-xl border bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:outline-none ${
+                        inviteFeedback?.type === 'err'
+                          ? 'border-rose-500 ring-2 ring-rose-500/20'
+                          : 'border-brand-silver focus:border-brand-emerald'
+                      }`}
                     />
                   </div>
                   <div className="sm:col-span-3">
@@ -235,7 +248,9 @@ export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
                 </div>
                 {inviteFeedback && (
                   <p
-                    className={`mt-2 text-xs ${
+                    id="collab-email-error"
+                    role={inviteFeedback.type === 'err' ? 'alert' : 'status'}
+                    className={`mt-2 text-xs font-medium ${
                       inviteFeedback.type === 'ok' ? 'text-brand-pine' : 'text-rose-700'
                     }`}
                   >
@@ -464,14 +479,46 @@ export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
                           </div>
 
                           {item.is_active && activeActor.canRevokeLinks && (
-                            <button
-                              type="button"
-                              onClick={() => onRevokeLink(item.id)}
-                              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800"
-                            >
-                              <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-                              Revocar / Eliminar enlace
-                            </button>
+                            confirmRevokeId === item.id ? (
+                              <div
+                                role="alertdialog"
+                                aria-label="Confirmar revocación de enlace"
+                                className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2"
+                              >
+                                <span className="text-xs font-semibold text-rose-800">
+                                  ¿Estás seguro de revocar este enlace? El destinatario perderá el
+                                  acceso de forma inmediata.
+                                </span>
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmRevokeId(null)}
+                                    className="rounded-lg border border-brand-silver bg-brand-white px-3 py-1 text-xs font-semibold text-neutral-700 hover:bg-neutral-50"
+                                  >
+                                    Cancelar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      onRevokeLink(item.id);
+                                      setConfirmRevokeId(null);
+                                    }}
+                                    className="rounded-lg bg-rose-700 px-3 py-1 text-xs font-semibold text-white hover:bg-rose-800"
+                                  >
+                                    Sí, revocar enlace
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmRevokeId(item.id)}
+                                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800"
+                              >
+                                <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                                Revocar / Eliminar enlace
+                              </button>
+                            )
                           )}
                         </div>
                       </div>

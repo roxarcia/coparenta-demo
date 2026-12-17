@@ -456,101 +456,6 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
           </div>
         )}
 
-        {/* BARRA DE ACCIONES (solo cuando el cuestionario está finalizado) */}
-        {editor.isCompleted && (
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-brand-emerald bg-brand-white p-3.5 shadow-sm">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={!activeActor.canEditDocuments}
-                onClick={editor.toggleAdvancedEditor}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition disabled:opacity-50 ${
-                  editor.isAdvancedEditorOpen
-                    ? 'border-brand-pine bg-brand-pine text-brand-white'
-                    : 'border-brand-silver bg-brand-white text-neutral-800 hover:border-brand-pine hover:text-brand-pine'
-                }`}
-              >
-                {editor.isAdvancedEditorOpen ? (
-                  <>
-                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                    Volver a vista previa
-                  </>
-                ) : (
-                  <>
-                    <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
-                    Abrir editor avanzado
-                  </>
-                )}
-              </button>
-
-              <button
-                type="button"
-                disabled={editor.isExportingPdf}
-                onClick={editor.exportPdf}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-xs font-semibold text-neutral-800 hover:border-brand-pine hover:text-brand-pine disabled:opacity-50"
-              >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                {editor.isExportingPdf ? 'Generando PDF...' : 'Descargar .PDF'}
-              </button>
-
-              <button
-                type="button"
-                onClick={editor.exportDocx}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-xs font-semibold text-neutral-800 hover:border-brand-pine hover:text-brand-pine"
-              >
-                <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-                .DOCX
-              </button>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() =>
-                  setEmailContext({
-                    defaultSubject: `CoParenta: ${editor.activeTemplate.title}`,
-                    defaultBody: [
-                      `Hola,`,
-                      ``,
-                      `Te comparto el documento "${editor.activeTemplate.title}" (${editor.suggestedFileName}) preparado en CoParenta.`,
-                      editor.currentSignature
-                        ? `Estado: Firmado electrónicamente por ${editor.currentSignature.signerName} (SHA-256: ${editor.currentSignature.hashSha256}).`
-                        : `Estado: Borrador finalizado listo para revisión.`,
-                      ``,
-                      `Enviado por ${activeActor.name}.`,
-                    ].join('\n'),
-                    resourceLabel: editor.suggestedFileName,
-                  })
-                }
-                className="inline-flex items-center gap-1.5 rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-xs font-semibold text-neutral-800 hover:border-brand-pine hover:text-brand-pine"
-              >
-                <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                Enviar correo
-              </button>
-
-              <button
-                type="button"
-                disabled={!activeActor.canSignDocuments}
-                onClick={() => signature.openSignatureModal(activeActor.name)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-brand-pine bg-brand-white px-3.5 py-2 text-xs font-semibold text-brand-pine transition hover:bg-brand-tint disabled:opacity-50"
-              >
-                <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
-                {editor.currentSignature ? 'Firmado (Actualizar firma)' : 'Formalizar y Firmar'}
-              </button>
-
-              <button
-                type="button"
-                disabled={!activeActor.canManageVault}
-                onClick={() => setIsSaveModalOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-pine px-4 py-2 text-xs font-semibold text-brand-white transition hover:bg-brand-pine-dark disabled:opacity-50"
-              >
-                <FolderLock className="h-3.5 w-3.5" aria-hidden="true" />
-                Guardar en Bóveda
-              </button>
-            </div>
-          </div>
-        )}
-
         {/* DISTRIBUCIÓN REDIMENSIONABLE */}
         <div
           ref={splitContainerRef}
@@ -601,17 +506,17 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                 {editor.activeTemplateType === 'manutencion' &&
                   editor.childSupportCalc.hasIncomeData && (
                     <div className="space-y-3">
-                      <div className="rounded-xl bg-brand-pine p-4 text-brand-white shadow-sm">
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-white/85">
+                      <div className="rounded-xl border border-[#92D7B1] bg-[#E8F6EE] px-4 py-3">
+                        <p className="font-body text-xs font-semibold text-brand-pine">
                           Cuota proporcional mensual · Obligado (
                           {editor.childSupportCalc.obligatedSharePercent.toFixed(2)}%)
                         </p>
-                        <p className="mt-1 font-title text-2xl font-extrabold tracking-tight text-brand-white sm:text-3xl">
+                        <p className="mt-1 font-body text-xl font-bold tracking-tight text-brand-pine">
                           {formatMonetaryAmount(
                             editor.childSupportCalc.obligatedMonthlyQuota,
                             editor.childSupportForm.currency
                           )}{' '}
-                          <span className="text-base font-semibold text-white/90">/ mes</span>
+                          <span className="text-sm font-medium text-brand-pine/80">/ mes</span>
                         </p>
                       </div>
                       <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-brand-silver bg-brand-soft p-3 text-xs text-neutral-800">
@@ -641,11 +546,11 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                 {editor.activeTemplateType === 'distribucion-bienes' &&
                   editor.assetDistributionCalc.hasValues && (
                     <div className="space-y-3">
-                      <div className="rounded-xl bg-brand-pine p-4 text-brand-white shadow-sm">
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-white/85">
+                      <div className="rounded-xl border border-[#92D7B1] bg-[#E8F6EE] px-4 py-3">
+                        <p className="font-body text-xs font-semibold text-brand-pine">
                           Patrimonio neto común repartible
                         </p>
-                        <p className="mt-1 font-title text-2xl font-extrabold tracking-tight text-brand-white sm:text-3xl">
+                        <p className="mt-1 font-body text-xl font-bold tracking-tight text-brand-pine">
                           {formatMonetaryAmount(
                             editor.assetDistributionCalc.netCommonEquity,
                             editor.assetDistributionForm.currency
@@ -688,6 +593,16 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                     <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                     Modificar respuestas
                   </button>
+                  {!editor.showPreview && (
+                    <button
+                      type="button"
+                      onClick={() => editor.setShowPreview(true)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-brand-pine px-3.5 py-2 text-xs font-semibold text-brand-white transition hover:bg-brand-pine-dark"
+                    >
+                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                      Ver documento y acciones
+                    </button>
+                  )}
                 </div>
               </div>
             ) : (
@@ -1241,24 +1156,24 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                 </div>
                               </div>
 
-                              <div className="rounded-xl bg-brand-pine px-4 py-4 text-brand-white shadow-sm">
-                                <p className="text-[11px] font-semibold uppercase tracking-wider text-white/90">
+                              <div className="rounded-xl border border-[#92D7B1] bg-[#E8F6EE] px-4 py-3">
+                                <p className="font-body text-xs font-semibold text-brand-pine">
                                   Cuota proporcional mensual · Obligado (
                                   {editor.childSupportCalc.obligatedSharePercent.toFixed(2)}%)
                                 </p>
-                                <p className="mt-1 font-title text-2xl font-extrabold tracking-tight text-brand-white sm:text-3xl">
+                                <p className="mt-1 font-body text-xl font-bold tracking-tight text-brand-pine">
                                   {formatMonetaryAmount(
                                     editor.childSupportCalc.obligatedMonthlyQuota,
                                     editor.childSupportForm.currency
                                   )}{' '}
-                                  <span className="text-base font-semibold text-white/90">
+                                  <span className="text-sm font-medium text-brand-pine/80">
                                     / mes
                                   </span>
                                 </p>
-                                <p className="mt-1.5 text-xs text-white/85">
+                                <p className="mt-1 text-xs text-neutral-700">
                                   Aporte proporcional Custodio (
                                   {editor.childSupportCalc.custodialSharePercent.toFixed(2)}%):{' '}
-                                  <strong className="text-brand-white">
+                                  <strong className="font-semibold text-neutral-900">
                                     {formatMonetaryAmount(
                                       editor.childSupportCalc.custodialMonthlyQuota,
                                       editor.childSupportForm.currency
@@ -2097,20 +2012,20 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                 </div>
                               </div>
 
-                              <div className="rounded-xl bg-brand-pine px-4 py-4 text-brand-white shadow-sm">
-                                <p className="text-[11px] font-semibold uppercase tracking-wider text-white/90">
+                              <div className="rounded-xl border border-[#92D7B1] bg-[#E8F6EE] px-4 py-3">
+                                <p className="font-body text-xs font-semibold text-brand-pine">
                                   Patrimonio neto común repartible
                                 </p>
-                                <p className="mt-1 font-title text-2xl font-extrabold tracking-tight text-brand-white sm:text-3xl">
+                                <p className="mt-1 font-body text-xl font-bold tracking-tight text-brand-pine">
                                   {formatMonetaryAmount(
                                     editor.assetDistributionCalc.netCommonEquity,
                                     editor.assetDistributionForm.currency
                                   )}
                                 </p>
-                                <p className="mt-1.5 text-xs text-white/85">
+                                <p className="mt-1 text-xs text-neutral-700">
                                   Parte A (
                                   {editor.assetDistributionCalc.partyASharePercent.toFixed(2)}%):{' '}
-                                  <strong className="text-brand-white">
+                                  <strong className="font-semibold text-neutral-900">
                                     {formatMonetaryAmount(
                                       editor.assetDistributionCalc.partyAAmount,
                                       editor.assetDistributionForm.currency
@@ -2118,7 +2033,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                   </strong>{' '}
                                   · Parte B (
                                   {editor.assetDistributionCalc.partyBSharePercent.toFixed(2)}%):{' '}
-                                  <strong className="text-brand-white">
+                                  <strong className="font-semibold text-neutral-900">
                                     {formatMonetaryAmount(
                                       editor.assetDistributionCalc.partyBAmount,
                                       editor.assetDistributionForm.currency
@@ -2197,7 +2112,10 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                     <button
                       type="button"
                       disabled={!editor.isCurrentStepValid}
-                      onClick={editor.completeQuestionnaire}
+                      onClick={() => {
+                        editor.completeQuestionnaire();
+                        editor.setShowPreview(true);
+                      }}
                       className="inline-flex items-center gap-1.5 rounded-xl bg-brand-pine px-5 py-2 text-xs font-semibold text-brand-white shadow-sm transition hover:bg-brand-pine-dark disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
@@ -2283,6 +2201,101 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                         : 'En progreso'}
                   </span>
                 </div>
+
+                {/* BARRA DE ACCIONES INTEGRADA DENTRO DE LA CARD DEL DOCUMENTO */}
+                {editor.isCompleted && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-silver bg-brand-white px-4 py-2.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={!activeActor.canEditDocuments}
+                        onClick={editor.toggleAdvancedEditor}
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
+                          editor.isAdvancedEditorOpen
+                            ? 'border-brand-pine bg-brand-pine text-brand-white'
+                            : 'border-brand-silver bg-brand-white text-neutral-800 hover:border-brand-pine hover:text-brand-pine'
+                        }`}
+                      >
+                        {editor.isAdvancedEditorOpen ? (
+                          <>
+                            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                            Vista previa
+                          </>
+                        ) : (
+                          <>
+                            <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+                            Editar
+                          </>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={editor.isExportingPdf}
+                        onClick={editor.exportPdf}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-brand-silver bg-brand-white px-2.5 py-1.5 text-xs font-semibold text-neutral-800 hover:border-brand-pine hover:text-brand-pine disabled:opacity-50"
+                      >
+                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                        {editor.isExportingPdf ? 'Generando...' : '.PDF'}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={editor.exportDocx}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-brand-silver bg-brand-white px-2.5 py-1.5 text-xs font-semibold text-neutral-800 hover:border-brand-pine hover:text-brand-pine"
+                      >
+                        <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                        .DOCX
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEmailContext({
+                            defaultSubject: `CoParenta: ${editor.activeTemplate.title}`,
+                            defaultBody: [
+                              `Hola,`,
+                              ``,
+                              `Te comparto el documento "${editor.activeTemplate.title}" (${editor.suggestedFileName}) preparado en CoParenta.`,
+                              editor.currentSignature
+                                ? `Estado: Firmado electrónicamente por ${editor.currentSignature.signerName} (SHA-256: ${editor.currentSignature.hashSha256}).`
+                                : `Estado: Borrador finalizado listo para revisión.`,
+                              ``,
+                              `Enviado por ${activeActor.name}.`,
+                            ].join('\n'),
+                            resourceLabel: editor.suggestedFileName,
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-brand-silver bg-brand-white px-2.5 py-1.5 text-xs font-semibold text-neutral-800 hover:border-brand-pine hover:text-brand-pine"
+                      >
+                        <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                        Correo
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={!activeActor.canSignDocuments}
+                        onClick={() => signature.openSignatureModal(activeActor.name)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-brand-pine bg-brand-white px-3 py-1.5 text-xs font-semibold text-brand-pine transition hover:bg-brand-tint disabled:opacity-50"
+                      >
+                        <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
+                        {editor.currentSignature ? 'Actualizar firma' : 'Formalizar y Firmar'}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={!activeActor.canManageVault}
+                        onClick={() => setIsSaveModalOpen(true)}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-brand-pine px-3 py-1.5 text-xs font-semibold text-brand-white transition hover:bg-brand-pine-dark disabled:opacity-50"
+                      >
+                        <FolderLock className="h-3.5 w-3.5" aria-hidden="true" />
+                        Guardar en Bóveda
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {editor.isCompleted && editor.isAdvancedEditorOpen && (
                   <div className="flex flex-wrap items-center gap-1 border-b border-brand-silver bg-brand-white px-4 py-2">

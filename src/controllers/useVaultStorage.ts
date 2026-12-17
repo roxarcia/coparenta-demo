@@ -36,6 +36,16 @@ export const DEMO_MASTER_KEY = 'CobraTek2026*';
 const AUTOLOCK_SECONDS = 30 * 60;
 const LS_COLLABS_KEY = 'coparenta_collaborators_v1';
 const LS_ACTIVITY_LOG_KEY = 'coparenta_activity_log_v1';
+const LS_MASTER_KEY = 'coparenta_vault_master_key_v1';
+
+function loadStoredMasterKey(): string | null {
+  try {
+    const saved = localStorage.getItem(LS_MASTER_KEY);
+    return saved && saved.trim().length >= 6 ? saved : null;
+  } catch {
+    return null;
+  }
+}
 
 function loadInitialCollaborators(): Collaborator[] {
   try {
@@ -74,6 +84,7 @@ function loadInitialActivityLog(): ActivityLogEntry[] {
 }
 
 export function useVaultStorage(activeActorName: string) {
+  const [storedMasterKey, setStoredMasterKey] = useState<string | null>(loadStoredMasterKey);
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [unlockError, setUnlockError] = useState<string | null>(null);
   const [autolockRemaining, setAutolockRemaining] = useState(AUTOLOCK_SECONDS);
@@ -174,30 +185,102 @@ export function useVaultStorage(activeActorName: string) {
     return () => window.clearInterval(interval);
   }, [isUnlocked, appendLog]);
 
-  const unlockVault = useCallback(
-    (masterKey: string, mfaCode: string): boolean => {
+  const setupMasterKey = useCallback(
+    (
+      newKey: string,
+      confirmKey: string,
+      mfaCode: string
+    ): { ok: boolean; errors: { key?: string; confirm?: string; mfa?: string } } => {
       setUnlockError(null);
-      if (masterKey.trim() !== DEMO_MASTER_KEY) {
-        setUnlockError(
-          'Clave Maestra incorrecta. Verifica tus credenciales e inténtalo de nuevo.'
-        );
+      const errors: { key?: string; confirm?: string; mfa?: string } = {};
+      const trimmedKey = newKey.trim();
+      const trimmedConfirm = confirmKey.trim();
+      const trimmedMfa = mfaCode.trim();
+
+      if (!trimmedKey) {
+        errors.key = 'Crea una Clave Maestra para cifrar tu bóveda.';
+      } else if (trimmedKey.length < 6) {
+        errors.key = 'La Clave Maestra debe tener al menos 6 caracteres.';
+      }
+
+      if (!trimmedConfirm) {
+        errors.confirm = 'Confirma tu Clave Maestra para evitar errores de escritura.';
+      } else if (trimmedKey && trimmedConfirm !== trimmedKey) {
+        errors.confirm = 'Las claves maestras no coinciden.';
+      }
+
+      if (!/^\d{6}$/.test(trimmedMfa)) {
+        errors.mfa = 'Ingresa un código MFA de exactamente 6 dígitos numéricos.';
+      }
+
+      if (Object.keys(errors).length > 0) {
+        setUnlockError('Revisa los campos marcados antes de crear tu clave maestra.');
+        return { ok: false, errors };
+      }
+
+      try {
+        localStorage.setItem(LS_MASTER_KEY, trimmedKey);
+      } catch {
+        // ignore storage quota
+      }
+      setStoredMasterKey(trimmedKey);
+      setIsUnlocked(true);
+      setAutolockRemaining(AUTOLOCK_SECONDS);
+      appendLog('VAULT_MASTER_KEY_CREATED', 'Clave Maestra Zero-Knowledge configurada por el usuario', 'OK');
+      loadVaultData();
+      return { ok: true, errors: {} };
+    },
+    [appendLog, loadVaultData]
+  );
+
+  const resetMasterKey = useCallback(() => {
+    try {
+      localStorage.removeItem(LS_MASTER_KEY);
+    } catch {
+      // ignore
+    }
+    setStoredMasterKey(null);
+    setIsUnlocked(false);
+    setUnlockError(null);
+    setAutolockRemaining(AUTOLOCK_SECONDS);
+    appendLog('VAULT_MASTER_KEY_RESET', 'Restablecimiento de Clave Maestra solicitado', 'OK');
+  }, [appendLog]);
+
+  const unlockVault = useCallback(
+    (
+      masterKey: string,
+      mfaCode: string
+    ): { ok: boolean; errors: { key?: string; mfa?: string } } => {
+      setUnlockError(null);
+      const errors: { key?: string; mfa?: string } = {};
+      const trimmedKey = masterKey.trim();
+      const trimmedMfa = mfaCode.trim();
+      const expectedKey = storedMasterKey || DEMO_MASTER_KEY;
+
+      if (!trimmedKey) {
+        errors.key = 'Ingresa tu Clave Maestra para desbloquear la bóveda.';
+      } else if (trimmedKey !== expectedKey) {
+        errors.key = 'Clave Maestra incorrecta. Verifica tus credenciales e inténtalo de nuevo.';
         appendLog('VAULT_UNLOCK_ATTEMPT', 'Clave Maestra inválida', 'DENIED');
-        return false;
       }
-      if (!/^\d{6}$/.test(mfaCode.trim())) {
-        setUnlockError(
-          'El código MFA debe contener exactamente 6 dígitos numéricos.'
-        );
+
+      if (!/^\d{6}$/.test(trimmedMfa)) {
+        errors.mfa = 'El código MFA debe contener exactamente 6 dígitos numéricos.';
         appendLog('VAULT_MFA_ATTEMPT', 'Formato MFA inválido', 'DENIED');
-        return false;
       }
+
+      if (Object.keys(errors).length > 0) {
+        setUnlockError(errors.key || errors.mfa || 'Credenciales inválidas.');
+        return { ok: false, errors };
+      }
+
       setIsUnlocked(true);
       setAutolockRemaining(AUTOLOCK_SECONDS);
       appendLog('VAULT_UNLOCKED', 'Bóveda Zero-Knowledge + MFA 6 dígitos', 'OK');
       loadVaultData();
-      return true;
+      return { ok: true, errors: {} };
     },
-    [appendLog, loadVaultData]
+    [appendLog, loadVaultData, storedMasterKey]
   );
 
   const lockVaultNow = useCallback(() => {
@@ -513,10 +596,13 @@ export function useVaultStorage(activeActorName: string) {
   }, [autolockRemaining]);
 
   return {
+    hasMasterKey: Boolean(storedMasterKey),
     isUnlocked,
     unlockError,
     autolockFormatted,
     demoMasterKeyHint: DEMO_MASTER_KEY,
+    setupMasterKey,
+    resetMasterKey,
     unlockVault,
     lockVaultNow,
     vaults,
