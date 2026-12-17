@@ -138,42 +138,42 @@ export const HomeView: React.FC<HomeViewProps> = ({
       {/* BANNER UNICOLOR COBRATEK CON ALTO CONTRASTE Y TÍTULO CON SOMBRA */}
       <section
         aria-labelledby="hero-title"
-        className="bg-brand-pine px-4 pb-16 pt-10 text-center text-brand-white sm:px-6 sm:pb-20 sm:pt-12"
+        className="bg-brand-pine px-5 pb-20 pt-12 text-center text-brand-white sm:px-8 sm:pb-24 sm:pt-14"
       >
-        <div className="mx-auto max-w-3xl">
-          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-white p-2.5 shadow-lg">
+        <div className="mx-auto max-w-4xl">
+          <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-2xl bg-brand-white p-3 shadow-lg">
             <CoParentaBrandMark className="h-full w-full" />
           </div>
 
           <h1
             id="hero-title"
-            className="hero-title-shadow font-title text-4xl font-extrabold tracking-tight text-brand-white sm:text-5xl"
+            className="hero-title-shadow font-title text-5xl font-extrabold tracking-tight text-brand-white sm:text-6xl"
           >
             CoParenta
           </h1>
 
-          <p className="mt-2.5 text-base font-medium tracking-wide text-white/90 sm:text-lg">
+          <p className="mt-3 text-lg font-medium tracking-wide text-white/95 sm:text-xl">
             Cuentas claras forjan familias
           </p>
 
-          <p className="mt-5 inline-block rounded-full border border-white/25 bg-white/10 px-5 py-2 text-sm font-semibold text-brand-white sm:text-base">
+          <p className="mt-6 inline-block rounded-full border border-white/25 bg-white/10 px-6 py-2.5 text-base font-semibold text-brand-white sm:text-lg">
             Hola, {activeActor.name}, ¿qué haremos hoy?
           </p>
         </div>
       </section>
 
       {/* CONTENIDO PRINCIPAL ELEVADO SOBRE EL BANNER PARA MÁXIMO CONTRASTE */}
-      <div className="mx-auto -mt-10 max-w-6xl px-4 sm:px-6">
+      <div className="mx-auto -mt-12 max-w-7xl px-5 sm:px-8">
         {/* 3 TARJETAS PRINCIPALES: Crear Documento | Hacer Consulta Legal | Mis Documentos */}
         <section
           aria-label="Acciones principales"
-          className="grid grid-cols-1 gap-6 md:grid-cols-3"
+          className="grid grid-cols-1 gap-7 md:grid-cols-3"
         >
           {/* CARD 1: CREAR DOCUMENTO (DESPLIEGA EN HOVER Y CLIC) */}
           <article
             onMouseEnter={() => setIsCreateMenuOpen(true)}
             onMouseLeave={() => setIsCreateMenuOpen(false)}
-            className={`modular-card relative flex flex-col justify-between p-6 shadow-md ${
+            className={`modular-card relative flex flex-col justify-between p-7 shadow-md ${
               isCreateMenuOpen
                 ? 'border-brand-pine ring-2 ring-brand-emerald/30'
                 : 'hover:border-brand-pine hover:shadow-lg'
@@ -181,19 +181,19 @@ export const HomeView: React.FC<HomeViewProps> = ({
           >
             <div>
               <div className="flex items-center justify-between">
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-pine text-brand-white shadow-sm">
-                  <FilePlus2 className="h-5 w-5" aria-hidden="true" />
+                <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-brand-pine text-brand-white shadow-sm">
+                  <FilePlus2 className="h-6 w-6" aria-hidden="true" />
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsCreateMenuOpen((prev) => !prev)}
                   aria-expanded={isCreateMenuOpen}
                   aria-controls="create-doc-submenu"
-                  className="inline-flex items-center gap-1 rounded-lg border border-brand-silver bg-brand-surface px-2.5 py-1 text-xs font-semibold text-neutral-800 hover:border-brand-pine hover:text-brand-pine"
+                  className="inline-flex items-center gap-1 rounded-lg border border-brand-silver bg-brand-surface px-3 py-1.5 text-sm font-semibold text-neutral-800 hover:border-brand-pine hover:text-brand-pine"
                 >
                   Elegir
                   <ChevronDown
-                    className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                    className={`h-4 w-4 transition-transform duration-200 ${
                       isCreateMenuOpen ? 'rotate-180' : ''
                     }`}
                     aria-hidden="true"
@@ -201,10 +201,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 </button>
               </div>
 
-              <h2 className="mt-4 font-title text-lg font-bold text-neutral-900">
+              <h2 className="mt-5 font-title text-xl font-bold text-neutral-900">
                 Crear Documento
               </h2>
-              <p className="mt-1.5 text-xs leading-relaxed text-neutral-600">
+              <p className="mt-2 text-sm leading-relaxed text-neutral-600">
                 Redacta acuerdos claros con cálculos automáticos, firma electrónica y resguardo en
                 tu bóveda.
               </p>
@@ -213,30 +213,30 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <div
               id="create-doc-submenu"
               className={`overflow-hidden transition-all duration-300 ${
-                isCreateMenuOpen ? 'mt-4 max-h-96 opacity-100' : 'max-h-0 opacity-0'
+                isCreateMenuOpen ? 'mt-5 max-h-[420px] opacity-100' : 'max-h-0 opacity-0'
               }`}
             >
-              <div className="space-y-2 border-t border-brand-silver pt-3.5">
+              <div className="space-y-2.5 border-t border-brand-silver pt-4">
                 {CREATE_DOC_OPTIONS.map((opt) => {
                   const Icon = opt.icon;
                   return (
                     <Link
                       key={opt.route}
                       to={opt.route}
-                      className="group flex items-start gap-2.5 rounded-xl border border-brand-silver bg-brand-soft p-2.5 transition hover:border-brand-pine hover:bg-brand-emerald/15"
+                      className="group flex items-start gap-3 rounded-xl border border-brand-silver bg-brand-soft p-3 transition hover:border-brand-pine hover:bg-brand-tint"
                     >
                       <Icon
-                        className="mt-0.5 h-4 w-4 shrink-0 text-brand-pine"
+                        className="mt-0.5 h-5 w-5 shrink-0 text-brand-pine"
                         aria-hidden="true"
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs font-bold text-neutral-900 group-hover:text-brand-pine">
+                        <p className="text-sm font-bold text-neutral-900 group-hover:text-brand-pine">
                           {opt.title}
                         </p>
-                        <p className="text-[11px] text-neutral-600">{opt.subtitle}</p>
+                        <p className="text-xs text-neutral-600">{opt.subtitle}</p>
                       </div>
                       <ArrowRight
-                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-pine"
+                        className="mt-0.5 h-4 w-4 shrink-0 text-brand-pine"
                         aria-hidden="true"
                       />
                     </Link>
@@ -249,7 +249,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsCreateMenuOpen(true)}
-                className="mt-6 inline-flex items-center justify-between rounded-xl bg-brand-pine px-4 py-2.5 text-xs font-semibold text-brand-white transition hover:bg-brand-pine-dark"
+                className="mt-7 inline-flex items-center justify-between rounded-xl bg-brand-pine px-4 py-3 text-sm font-semibold text-brand-white transition hover:bg-brand-pine-dark"
               >
                 <span>Elegir plantilla</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -258,22 +258,22 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </article>
 
           {/* CARD 2: HACER CONSULTA LEGAL */}
-          <article className="modular-card flex flex-col justify-between p-6 shadow-md hover:border-brand-pine hover:shadow-lg">
+          <article className="modular-card flex flex-col justify-between p-7 shadow-md hover:border-brand-pine hover:shadow-lg">
             <div>
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-pine text-brand-white shadow-sm">
-                <MessageSquareText className="h-5 w-5" aria-hidden="true" />
+              <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-brand-pine text-brand-white shadow-sm">
+                <MessageSquareText className="h-6 w-6" aria-hidden="true" />
               </div>
-              <h2 className="mt-4 font-title text-lg font-bold text-neutral-900">
+              <h2 className="mt-5 font-title text-xl font-bold text-neutral-900">
                 Hacer Consulta Legal
               </h2>
-              <p className="mt-1.5 text-xs leading-relaxed text-neutral-600">
+              <p className="mt-2 text-sm leading-relaxed text-neutral-600">
                 Conversa con nuestro asistente sobre manutención, viajes con menores o acuerdos de
                 patrimonio.
               </p>
             </div>
             <Link
               to="/asistente"
-              className="mt-6 inline-flex items-center justify-between rounded-xl bg-brand-pine px-4 py-2.5 text-xs font-semibold text-brand-white transition hover:bg-brand-pine-dark"
+              className="mt-7 inline-flex items-center justify-between rounded-xl bg-brand-pine px-4 py-3 text-sm font-semibold text-brand-white transition hover:bg-brand-pine-dark"
             >
               <span>Iniciar consulta</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -281,27 +281,27 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </article>
 
           {/* CARD 3: MIS DOCUMENTOS (INTERCAMBIADA POR ANALIZAR DOCUMENTO) */}
-          <article className="modular-card flex flex-col justify-between p-6 shadow-md hover:border-brand-pine hover:shadow-lg">
+          <article className="modular-card flex flex-col justify-between p-7 shadow-md hover:border-brand-pine hover:shadow-lg">
             <div>
               <div className="flex items-center justify-between">
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-pine text-brand-white shadow-sm">
-                  <FolderLock className="h-5 w-5" aria-hidden="true" />
+                <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-brand-pine text-brand-white shadow-sm">
+                  <FolderLock className="h-6 w-6" aria-hidden="true" />
                 </div>
-                <span className="rounded-full bg-brand-tint px-2.5 py-1 text-[11px] font-bold text-brand-pine">
+                <span className="rounded-full bg-brand-tint px-3 py-1 text-xs font-bold text-brand-pine">
                   {docsCount} {docsCount === 1 ? 'documento' : 'documentos'}
                 </span>
               </div>
-              <h2 className="mt-4 font-title text-lg font-bold text-neutral-900">
+              <h2 className="mt-5 font-title text-xl font-bold text-neutral-900">
                 Mis Documentos
               </h2>
-              <p className="mt-1.5 text-xs leading-relaxed text-neutral-600">
+              <p className="mt-2 text-sm leading-relaxed text-neutral-600">
                 Accede a tu bóveda cifrada, organiza tus expedientes por carpetas y gestiona
                 enlaces compartidos.
               </p>
             </div>
             <Link
               to="/boveda"
-              className="mt-6 inline-flex items-center justify-between rounded-xl bg-brand-pine px-4 py-2.5 text-xs font-semibold text-brand-white transition hover:bg-brand-pine-dark"
+              className="mt-7 inline-flex items-center justify-between rounded-xl bg-brand-pine px-4 py-3 text-sm font-semibold text-brand-white transition hover:bg-brand-pine-dark"
             >
               <span>Abrir Bóveda Cifrada</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -310,30 +310,30 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </section>
 
         {/* LISTADO DINÁMICO DE MIS DOCUMENTOS */}
-        <section aria-labelledby="my-documents-heading" className="mt-10">
+        <section aria-labelledby="my-documents-heading" className="mt-12">
           <div className="mb-4 flex items-center justify-between">
             <div>
               <h2
                 id="my-documents-heading"
-                className="font-title text-lg font-bold text-neutral-900"
+                className="font-title text-xl font-bold text-neutral-900"
               >
                 Mis Documentos Recientes
               </h2>
-              <p className="text-xs text-neutral-600">
+              <p className="text-sm text-neutral-600">
                 Borradores y documentos firmados sincronizados con tus bóvedas
               </p>
             </div>
           </div>
 
           {vaultController.documents.length === 0 ? (
-            <div className="modular-card flex flex-col items-center justify-center px-6 py-10 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-tint text-brand-pine">
-                <FileText className="h-6 w-6" aria-hidden="true" />
+            <div className="modular-card flex flex-col items-center justify-center px-6 py-12 text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-tint text-brand-pine">
+                <FileText className="h-7 w-7" aria-hidden="true" />
               </div>
-              <p className="mt-3 text-sm font-bold text-neutral-900">
+              <p className="mt-4 text-base font-bold text-neutral-900">
                 No tienes documentos registrados todavía
               </p>
-              <p className="mt-1 max-w-md text-xs text-neutral-600">
+              <p className="mt-1.5 max-w-lg text-sm text-neutral-600">
                 Cuando crees, guardes o firmes un documento aparecerá listado aquí con acceso
                 rápido para firmarlo, compartirlo o enviarlo por correo.
               </p>

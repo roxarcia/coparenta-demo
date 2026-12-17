@@ -56,12 +56,12 @@ export const AssistantView: React.FC<AssistantViewProps> = ({ activeActor }) => 
   return (
     <main className="pb-10" aria-label="Asistente de consulta CoParenta">
       {/* Banner unicolor sobrio */}
-      <section className="bg-brand-pine px-4 pb-12 pt-7 text-brand-white transition-colors duration-200 sm:px-6">
-        <div className="mx-auto max-w-4xl">
-          <h1 className="hero-title-shadow font-title text-2xl font-bold text-brand-white sm:text-3xl">
+      <section className="bg-brand-pine px-5 pb-14 pt-8 text-brand-white sm:px-8">
+        <div className="mx-auto max-w-5xl">
+          <h1 className="hero-title-shadow font-title text-3xl font-bold text-brand-white sm:text-4xl">
             Asistente de Consulta Legal
           </h1>
-          <p className="mt-1.5 text-sm text-white/90">
+          <p className="mt-2 text-base text-white/95">
             Hola, {activeActor.name}. Cuéntame tu situación con tus palabras y te oriento paso a
             paso.
           </p>
@@ -69,35 +69,35 @@ export const AssistantView: React.FC<AssistantViewProps> = ({ activeActor }) => 
       </section>
 
       {/* Marco único y estable de chat + caja de envío anclada */}
-      <div className="mx-auto -mt-6 max-w-4xl px-4 sm:px-6">
+      <div className="mx-auto -mt-8 max-w-5xl px-5 sm:px-8">
         <div className="flex flex-col overflow-hidden rounded-2xl border border-brand-silver bg-brand-white shadow-lg">
           {/* Área fija con scroll interno para que la altura nunca salte */}
           <div
             ref={scrollContainerRef}
             aria-label="Conversación con el asistente"
             aria-live="polite"
-            className="h-[460px] overflow-y-auto bg-brand-soft/60 p-5 sm:p-6"
+            className="h-[500px] overflow-y-auto bg-brand-soft/60 p-6 sm:p-7"
           >
             {assistant.messages.length === 0 && !assistant.isReasoning ? (
               <div className="flex h-full flex-col items-center justify-center text-center">
-                <div className="flex h-13 w-13 items-center justify-center rounded-2xl bg-brand-pine p-3 text-brand-white shadow-sm">
-                  <Bot className="h-6 w-6" aria-hidden="true" />
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-pine p-3 text-brand-white shadow-sm">
+                  <Bot className="h-7 w-7" aria-hidden="true" />
                 </div>
-                <h2 className="mt-4 font-title text-base font-bold text-neutral-900">
+                <h2 className="mt-4 font-title text-lg font-bold text-neutral-900">
                   ¿En qué te puedo ayudar hoy?
                 </h2>
-                <p className="mt-1 max-w-md text-xs leading-relaxed text-brand-steel">
+                <p className="mt-1.5 max-w-lg text-sm leading-relaxed text-brand-steel">
                   Escríbeme cualquier duda sobre manutención, viajes con menores o distribución de
                   bienes, o elige una pregunta de ejemplo.
                 </p>
 
-                <div className="mt-6 flex max-w-xl flex-wrap justify-center gap-2">
+                <div className="mt-6 flex max-w-2xl flex-wrap justify-center gap-2.5">
                   {QUICK_PROMPTS.map((suggestion) => (
                     <button
                       key={suggestion}
                       type="button"
                       onClick={() => assistant.sendPrompt(suggestion, 'consulta')}
-                      className="rounded-xl border border-brand-silver bg-brand-white px-3.5 py-2 text-left text-xs font-medium text-neutral-800 shadow-sm transition hover:border-brand-pine hover:bg-brand-tint hover:text-brand-pine"
+                      className="rounded-xl border border-brand-silver bg-brand-white px-4 py-2.5 text-left text-sm font-medium text-neutral-800 shadow-sm transition hover:border-brand-pine hover:bg-brand-tint hover:text-brand-pine"
                     >
                       {suggestion}
                     </button>
@@ -140,7 +140,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({ activeActor }) => 
                         </div>
                       )}
 
-                      <div className="space-y-2 text-[13px] leading-relaxed">
+                      <div className="space-y-2 text-sm leading-relaxed">
                         {msg.text.split('\n\n').map((block, bIdx) => (
                           <div key={bIdx} className="whitespace-pre-line">
                             {block}

@@ -107,7 +107,8 @@ La lógica de negocio vive estrictamente en `models`, `services`, `controllers` 
 2. `74ad9f5` — Refactorización con identidad CobraTEK, navegación multipágina `HashRouter`, 3 constructores vacíos, bóvedas personalizadas, compartición de bóveda completa y guía PDF.
 3. `42ee56d` — Logo personalizado y favicon, Home limpio sin menciones a Supabase, selector de perfiles solo por nombre, chat IA cercano sin API externa, toggle con flechas, validaciones, confirmación al salir y modal de envío de correo.
 4. `d87e5f7` — Rediseño de alto contraste con banner unicolor `#4F9975`, título **CoParenta** con sombra, Navbar simplificado sin barra central, reemplazo de *Analizar Documento* por *Mis Documentos* y chatbot enfocado sin pestañas extra.
-5. Última actualización — Eliminación de textos de demo/autocompletar en el desbloqueo de la Bóveda (mantiene internamente `CobraTek2026*` + cualquier MFA de 6 dígitos), estabilización del Chat IA con contenedor de altura fija y scroll interno suave, y botón conmutador en Navbar para comparar la paleta actual (**Verde Pino CobraTEK**) contra la propuesta **Bosque & Arena Cálida** (`#24523B` / `#4A8061` / `#F6F3EC`, 0% azul).
+5. `436af3c` — Eliminación de textos de demo/autocompletar en el desbloqueo de la Bóveda (mantiene internamente `CobraTek2026*` + cualquier MFA de 6 dígitos) y estabilización del Chat IA con contenedor de altura fija y scroll interno suave.
+6. Última actualización — Paleta fija oficial Verde Pino CobraTEK (`#4F9975` / `#6CB892` / `#F2F6F4`, sin conmutador de temas) y aumento de escala tipográfica global (`html` hasta `18.5px` en escritorio + contenedores `max-w-7xl` / `max-w-5xl`) para aprovechar mejor toda la pantalla.
 
 ---
 
