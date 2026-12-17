@@ -79,7 +79,19 @@ export const VaultView: React.FC<VaultViewProps> = ({
   const [isCreatingVaultOpen, setIsCreatingVaultOpen] = useState(false);
   const [newVaultName, setNewVaultName] = useState('');
   const [newVaultFolder, setNewVaultFolder] = useState('General');
+  const [newVaultKey, setNewVaultKey] = useState('');
+  const [newVaultCode, setNewVaultCode] = useState('');
   const [newVaultError, setNewVaultError] = useState<string | null>(null);
+  const [newVaultKeyError, setNewVaultKeyError] = useState<string | null>(null);
+  const [newVaultCodeError, setNewVaultCodeError] = useState<string | null>(null);
+
+  // Desbloqueo individual de bóveda protegida con su propia clave y código
+  const [vaultUnlockKeyInput, setVaultUnlockKeyInput] = useState('');
+  const [vaultUnlockCodeInput, setVaultUnlockCodeInput] = useState('');
+  const [vaultUnlockErrors, setVaultUnlockErrors] = useState<{
+    key?: string;
+    code?: string;
+  }>({});
 
   const [editingVaultId, setEditingVaultId] = useState<string | null>(null);
   const [editVaultDraft, setEditVaultDraft] = useState('');
@@ -145,25 +157,65 @@ export const VaultView: React.FC<VaultViewProps> = ({
   const handleCreateVaultSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setNewVaultError(null);
+    setNewVaultKeyError(null);
+    setNewVaultCodeError(null);
+
+    let hasErr = false;
     const trimmed = newVaultName.trim();
     if (!trimmed) {
       setNewVaultError('Ingresa un nombre para la nueva bóveda.');
-      return;
-    }
-    if (trimmed.length < 3) {
+      hasErr = true;
+    } else if (trimmed.length < 3) {
       setNewVaultError('El nombre de la bóveda debe tener al menos 3 caracteres.');
-      return;
+      hasErr = true;
     }
+
+    if (!newVaultKey.trim()) {
+      setNewVaultKeyError('Define una clave de acceso para esta bóveda.');
+      hasErr = true;
+    } else if (newVaultKey.trim().length < 6) {
+      setNewVaultKeyError('La clave debe tener al menos 6 caracteres.');
+      hasErr = true;
+    }
+
+    if (!/^\d{6}$/.test(newVaultCode.trim())) {
+      setNewVaultCodeError('Ingresa o genera un código de seguridad de 6 dígitos.');
+      hasErr = true;
+    }
+
+    if (hasErr) return;
+
     const res = await vaultController.createNewVault({
       name: trimmed,
       folders: [newVaultFolder.trim() || 'General'],
+      accessKey: newVaultKey.trim(),
+      accessCode: newVaultCode.trim(),
     });
     if (res.ok) {
       setNewVaultName('');
       setNewVaultFolder('General');
+      setNewVaultKey('');
+      setNewVaultCode('');
       setIsCreatingVaultOpen(false);
     } else {
       setNewVaultError(res.error || 'No se pudo crear la bóveda.');
+    }
+  };
+
+  const handleUnlockSpecificVaultSubmit = (e: React.FormEvent, vaultId: string) => {
+    e.preventDefault();
+    setVaultUnlockErrors({});
+    const res = vaultController.unlockSpecificVault(
+      vaultId,
+      vaultUnlockKeyInput,
+      vaultUnlockCodeInput
+    );
+    if (res.ok) {
+      setVaultUnlockKeyInput('');
+      setVaultUnlockCodeInput('');
+      setVaultUnlockErrors({});
+    } else {
+      setVaultUnlockErrors(res.errors);
     }
   };
 
@@ -671,6 +723,78 @@ export const VaultView: React.FC<VaultViewProps> = ({
                   placeholder="General"
                   className="w-full rounded-lg border border-brand-silver bg-brand-white px-2.5 py-1.5 text-xs focus:border-brand-emerald focus:outline-none"
                 />
+                <label htmlFor="vault-create-key" className="block text-[11px] font-semibold text-neutral-700">
+                  Clave de acceso (mín. 6 caracteres) *
+                </label>
+                <input
+                  id="vault-create-key"
+                  type="password"
+                  aria-invalid={Boolean(newVaultKeyError)}
+                  aria-describedby={newVaultKeyError ? 'vault-create-key-error' : undefined}
+                  value={newVaultKey}
+                  onChange={(e) => {
+                    setNewVaultKey(e.target.value);
+                    if (newVaultKeyError) setNewVaultKeyError(null);
+                  }}
+                  placeholder="Clave para compartir acceso"
+                  className={`w-full rounded-lg border bg-brand-white px-2.5 py-1.5 text-xs focus:outline-none ${
+                    newVaultKeyError
+                      ? 'border-rose-500 ring-2 ring-rose-500/20'
+                      : 'border-brand-silver focus:border-brand-emerald'
+                  }`}
+                />
+                {newVaultKeyError && (
+                  <p
+                    id="vault-create-key-error"
+                    role="alert"
+                    className="text-[11px] font-medium text-rose-700"
+                  >
+                    {newVaultKeyError}
+                  </p>
+                )}
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="vault-create-code" className="text-[11px] font-semibold text-neutral-700">
+                    Código de seguridad (6 dígitos) *
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewVaultCode(String(Math.floor(100000 + Math.random() * 900000)));
+                      setNewVaultCodeError(null);
+                    }}
+                    className="text-[10px] font-semibold text-brand-pine hover:underline"
+                  >
+                    Generar
+                  </button>
+                </div>
+                <input
+                  id="vault-create-code"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  aria-invalid={Boolean(newVaultCodeError)}
+                  aria-describedby={newVaultCodeError ? 'vault-create-code-error' : undefined}
+                  value={newVaultCode}
+                  onChange={(e) => {
+                    setNewVaultCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                    if (newVaultCodeError) setNewVaultCodeError(null);
+                  }}
+                  placeholder="000000"
+                  className={`w-full rounded-lg border bg-brand-white px-2.5 py-1.5 font-mono text-xs tracking-[0.2em] focus:outline-none ${
+                    newVaultCodeError
+                      ? 'border-rose-500 ring-2 ring-rose-500/20'
+                      : 'border-brand-silver focus:border-brand-emerald'
+                  }`}
+                />
+                {newVaultCodeError && (
+                  <p
+                    id="vault-create-code-error"
+                    role="alert"
+                    className="text-[11px] font-medium text-rose-700"
+                  >
+                    {newVaultCodeError}
+                  </p>
+                )}
                 <div className="flex justify-end gap-1.5 pt-1">
                   <button
                     type="button"
@@ -760,14 +884,23 @@ export const VaultView: React.FC<VaultViewProps> = ({
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
-                          onClick={() => vaultController.selectVaultAndFolder(vault.name)}
+                          onClick={() => {
+                            vaultController.selectVaultAndFolder(vault.name);
+                            setVaultUnlockKeyInput('');
+                            setVaultUnlockCodeInput('');
+                            setVaultUnlockErrors({});
+                          }}
                           className={`flex min-w-0 flex-1 items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-bold transition ${
                             isSelectedVault
                               ? 'bg-brand-pine text-brand-white'
                               : 'text-neutral-800 hover:bg-brand-mint/20 hover:text-brand-pine'
                           }`}
                         >
-                          <FolderLock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          {vaultController.isVaultAccessLocked(vault) ? (
+                            <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          ) : (
+                            <FolderLock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          )}
                           <span className="truncate">{vault.name}</span>
                         </button>
                         <button
@@ -948,8 +1081,27 @@ export const VaultView: React.FC<VaultViewProps> = ({
                       (v) => v.name === vaultController.selectedVault
                     );
                     if (!currentVaultObj) return null;
+                    const isLockedHere = vaultController.isVaultAccessLocked(currentVaultObj);
+                    const hasOwnCreds = Boolean(
+                      currentVaultObj.access_key || currentVaultObj.access_code
+                    );
                     return (
                       <>
+                        {hasOwnCreds && !isLockedHere && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              vaultController.lockSpecificVault(currentVaultObj.id);
+                              setVaultUnlockKeyInput('');
+                              setVaultUnlockCodeInput('');
+                              setVaultUnlockErrors({});
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-xs font-semibold text-neutral-700 hover:border-brand-pine hover:text-brand-pine"
+                          >
+                            <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                            Bloquear bóveda
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
@@ -1034,17 +1186,145 @@ export const VaultView: React.FC<VaultViewProps> = ({
             )}
 
             <div className="mt-4 divide-y divide-brand-silver">
-              {vaultController.filteredDocuments.length === 0 ? (
-                <div className="py-12 text-center">
-                  <p className="text-sm font-semibold text-neutral-800">
-                    Esta carpeta está vacía y lista para almacenar expedientes
-                  </p>
-                  <p className="mt-1 text-xs text-brand-steel">
-                    Crea un documento desde el Inicio o sube un archivo cifrado directamente aquí.
-                  </p>
-                </div>
-              ) : (
-                vaultController.filteredDocuments.map((doc) => {
+              {(() => {
+                const activeVaultObj = vaultController.vaults.find(
+                  (v) => v.name === vaultController.selectedVault
+                );
+                if (activeVaultObj && vaultController.isVaultAccessLocked(activeVaultObj)) {
+                  return (
+                    <div className="mx-auto max-w-md py-8">
+                      <div className="rounded-2xl border border-brand-emerald/50 bg-[#F4FAF6] p-6">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-pine text-brand-white">
+                            <Lock className="h-5 w-5" aria-hidden="true" />
+                          </div>
+                          <div>
+                            <h2 className="font-title text-sm font-bold text-brand-pine">
+                              Bóveda protegida: {activeVaultObj.name}
+                            </h2>
+                            <p className="text-xs text-neutral-600">
+                              Ingresa la Clave de acceso y el Código de 6 dígitos configurados al
+                              crear esta bóveda.
+                            </p>
+                          </div>
+                        </div>
+
+                        <form
+                          onSubmit={(e) =>
+                            handleUnlockSpecificVaultSubmit(e, activeVaultObj.id)
+                          }
+                          noValidate
+                          className="mt-5 space-y-3.5"
+                        >
+                          <div>
+                            <label
+                              htmlFor="specific-vault-key"
+                              className="mb-1 block text-xs font-semibold text-neutral-800"
+                            >
+                              Clave de acceso de la bóveda *
+                            </label>
+                            <input
+                              id="specific-vault-key"
+                              type="password"
+                              aria-invalid={Boolean(vaultUnlockErrors.key)}
+                              aria-describedby={
+                                vaultUnlockErrors.key ? 'specific-vault-key-error' : undefined
+                              }
+                              value={vaultUnlockKeyInput}
+                              onChange={(e) => {
+                                setVaultUnlockKeyInput(e.target.value);
+                                if (vaultUnlockErrors.key) {
+                                  setVaultUnlockErrors((p) => ({ ...p, key: undefined }));
+                                }
+                              }}
+                              placeholder="Clave configurada por el creador"
+                              className={`w-full rounded-xl border bg-brand-white px-3.5 py-2 text-sm text-neutral-900 focus:outline-none ${
+                                vaultUnlockErrors.key
+                                  ? 'border-rose-500 ring-2 ring-rose-500/20'
+                                  : 'border-brand-silver focus:border-brand-pine'
+                              }`}
+                            />
+                            {vaultUnlockErrors.key && (
+                              <p
+                                id="specific-vault-key-error"
+                                role="alert"
+                                className="mt-1 text-xs font-medium text-rose-700"
+                              >
+                                {vaultUnlockErrors.key}
+                              </p>
+                            )}
+                          </div>
+
+                          <div>
+                            <label
+                              htmlFor="specific-vault-code"
+                              className="mb-1 block text-xs font-semibold text-neutral-800"
+                            >
+                              Código de seguridad (6 dígitos) *
+                            </label>
+                            <input
+                              id="specific-vault-code"
+                              type="text"
+                              inputMode="numeric"
+                              maxLength={6}
+                              aria-invalid={Boolean(vaultUnlockErrors.code)}
+                              aria-describedby={
+                                vaultUnlockErrors.code ? 'specific-vault-code-error' : undefined
+                              }
+                              value={vaultUnlockCodeInput}
+                              onChange={(e) => {
+                                setVaultUnlockCodeInput(
+                                  e.target.value.replace(/\D/g, '').slice(0, 6)
+                                );
+                                if (vaultUnlockErrors.code) {
+                                  setVaultUnlockErrors((p) => ({ ...p, code: undefined }));
+                                }
+                              }}
+                              placeholder="000000"
+                              className={`w-full rounded-xl border bg-brand-white px-3.5 py-2 font-mono text-sm tracking-[0.2em] text-neutral-900 focus:outline-none ${
+                                vaultUnlockErrors.code
+                                  ? 'border-rose-500 ring-2 ring-rose-500/20'
+                                  : 'border-brand-silver focus:border-brand-pine'
+                              }`}
+                            />
+                            {vaultUnlockErrors.code && (
+                              <p
+                                id="specific-vault-code-error"
+                                role="alert"
+                                className="mt-1 text-xs font-medium text-rose-700"
+                              >
+                                {vaultUnlockErrors.code}
+                              </p>
+                            )}
+                          </div>
+
+                          <button
+                            type="submit"
+                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-pine px-4 py-2.5 text-xs font-semibold text-brand-white transition hover:bg-brand-pine-dark"
+                          >
+                            <Unlock className="h-4 w-4" aria-hidden="true" />
+                            Desbloquear esta bóveda
+                          </button>
+                        </form>
+                      </div>
+                    </div>
+                  );
+                }
+
+                if (vaultController.filteredDocuments.length === 0) {
+                  return (
+                    <div className="py-12 text-center">
+                      <p className="text-sm font-semibold text-neutral-800">
+                        Esta carpeta está vacía y lista para almacenar expedientes
+                      </p>
+                      <p className="mt-1 text-xs text-brand-steel">
+                        Crea un documento desde el Inicio o sube un archivo cifrado directamente aquí.
+                      </p>
+                    </div>
+                  );
+                }
+
+                return vaultController.filteredDocuments.map((doc) => {
                   const isSigned = doc.status === 'Firmado';
                   return (
                     <div
@@ -1292,8 +1572,8 @@ export const VaultView: React.FC<VaultViewProps> = ({
                       )}
                     </div>
                   );
-                })
-              )}
+                });
+              })()}
             </div>
           </div>
 
@@ -1496,7 +1776,16 @@ export const VaultView: React.FC<VaultViewProps> = ({
         }}
         onInviteCollaborator={vaultController.inviteCollaborator}
         onRemoveCollaborator={vaultController.removeCollaborator}
-        onGenerateLink={shareController.generateLink}
+        onGenerateLink={(params) => {
+          const matchingVault =
+            params.scope === 'vault'
+              ? vaultController.vaults.find((v) => v.name === params.vaultName)
+              : null;
+          return shareController.generateLink({
+            ...params,
+            customSecurityCode: matchingVault?.access_code || undefined,
+          });
+        }}
         onRevokeLink={shareController.revokeLink}
         onCopy={shareController.copyToClipboard}
         buildPublicUrl={shareController.buildPublicUrl}

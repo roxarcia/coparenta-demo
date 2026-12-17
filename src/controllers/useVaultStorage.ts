@@ -99,6 +99,12 @@ export function useVaultStorage(activeActorName: string) {
 
   const [selectedVault, setSelectedVault] = useState<string>('CoParenta_Familia');
   const [selectedFolder, setSelectedFolder] = useState<string>('Acuerdos_y_Adendas');
+  const [unlockedVaultIds, setUnlockedVaultIds] = useState<Record<string, boolean>>({});
+
+  // Al cambiar de actor/perfil en cabecera, se bloquean de nuevo las bóvedas con clave propia
+  useEffect(() => {
+    setUnlockedVaultIds({});
+  }, [activeActorName]);
 
   const [collaborators, setCollaborators] = useState<Collaborator[]>(loadInitialCollaborators);
   const [activityLog, setActivityLog] = useState<ActivityLogEntry[]>(loadInitialActivityLog);
@@ -287,9 +293,72 @@ export function useVaultStorage(activeActorName: string) {
 
   const lockVaultNow = useCallback(() => {
     setIsUnlocked(false);
+    setUnlockedVaultIds({});
     setAutolockRemaining(AUTOLOCK_SECONDS);
     appendLog('VAULT_LOCKED_MANUAL', 'Bloqueo inmediato ejecutado', 'OK');
   }, [appendLog]);
+
+  const isVaultAccessLocked = useCallback(
+    (vault?: VaultItem | null): boolean => {
+      if (!vault) return false;
+      const hasCustomCreds = Boolean(vault.access_key || vault.access_code);
+      if (!hasCustomCreds) return false;
+      return !unlockedVaultIds[vault.id];
+    },
+    [unlockedVaultIds]
+  );
+
+  const unlockSpecificVault = useCallback(
+    (
+      vaultId: string,
+      keyInput: string,
+      codeInput: string
+    ): { ok: boolean; errors: { key?: string; code?: string } } => {
+      const target = vaults.find((v) => v.id === vaultId);
+      if (!target) {
+        return { ok: false, errors: { key: 'No se encontró la bóveda.' } };
+      }
+      const errors: { key?: string; code?: string } = {};
+      if (target.access_key) {
+        if (!keyInput.trim()) {
+          errors.key = 'Ingresa la clave de acceso de esta bóveda.';
+        } else if (keyInput.trim() !== target.access_key) {
+          errors.key = 'Clave de bóveda incorrecta.';
+          appendLog('VAULT_ITEM_UNLOCK_DENIED', target.name, 'DENIED');
+        }
+      }
+      if (target.access_code) {
+        if (!/^\d{6}$/.test(codeInput.trim())) {
+          errors.code = 'Ingresa el código de seguridad de 6 dígitos.';
+        } else if (codeInput.trim() !== target.access_code) {
+          errors.code = 'Código de seguridad incorrecto para esta bóveda.';
+          appendLog('VAULT_ITEM_CODE_DENIED', target.name, 'DENIED');
+        }
+      }
+      if (Object.keys(errors).length > 0) {
+        return { ok: false, errors };
+      }
+      setUnlockedVaultIds((prev) => ({ ...prev, [vaultId]: true }));
+      appendLog('VAULT_ITEM_UNLOCKED', target.name, 'OK');
+      return { ok: true, errors: {} };
+    },
+    [vaults, appendLog]
+  );
+
+  const lockSpecificVault = useCallback(
+    (vaultId: string) => {
+      const target = vaults.find((v) => v.id === vaultId);
+      setUnlockedVaultIds((prev) => {
+        const next = { ...prev };
+        delete next[vaultId];
+        return next;
+      });
+      if (target) {
+        appendLog('VAULT_ITEM_LOCKED', target.name, 'OK');
+      }
+    },
+    [vaults, appendLog]
+  );
 
   const selectVaultAndFolder = useCallback(
     (vaultName: string, folder?: string) => {
@@ -306,15 +375,20 @@ export function useVaultStorage(activeActorName: string) {
       name: string;
       folders?: string[];
       description?: string;
+      accessKey?: string;
+      accessCode?: string;
     }) => {
       const response = await createVault(params);
       setDataSource(response.source);
       setLastSecurityMeta(response.securityMeta);
       if (response.ok && response.data) {
-        setVaults((prev) => [...prev, response.data!]);
-        setSelectedVault(response.data.name);
-        setSelectedFolder(response.data.folders[0] || 'General');
-        appendLog('CREATE_CUSTOM_VAULT', response.data.name, 'OK');
+        const created = response.data;
+        setVaults((prev) => [...prev, created]);
+        setSelectedVault(created.name);
+        setSelectedFolder(created.folders[0] || 'General');
+        // El creador queda autenticado automáticamente en su sesión actual
+        setUnlockedVaultIds((prev) => ({ ...prev, [created.id]: true }));
+        appendLog('CREATE_CUSTOM_VAULT', created.name, 'OK');
       }
       return response;
     },
@@ -727,6 +801,9 @@ export function useVaultStorage(activeActorName: string) {
     resetMasterKey,
     unlockVault,
     lockVaultNow,
+    isVaultAccessLocked,
+    unlockSpecificVault,
+    lockSpecificVault,
     vaults,
     selectedVault,
     selectedFolder,

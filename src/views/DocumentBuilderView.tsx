@@ -303,12 +303,16 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
     newVaultName: string;
     newFolderName: string;
     fileName: string;
+    accessKey: string;
+    accessCode: string;
   }): Promise<{ ok: boolean; error?: string }> => {
     setIsSavingVault(true);
     try {
       const vaultRes = await vaultController.createNewVault({
         name: params.newVaultName,
         folders: [params.newFolderName],
+        accessKey: params.accessKey,
+        accessCode: params.accessCode,
       });
       if (!vaultRes.ok || !vaultRes.data) {
         return { ok: false, error: vaultRes.error || 'No se pudo crear la bóveda.' };

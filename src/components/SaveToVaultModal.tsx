@@ -26,7 +26,13 @@ interface SaveToVaultModalProps {
     newVaultName: string;
     newFolderName: string;
     fileName: string;
+    accessKey: string;
+    accessCode: string;
   }) => Promise<{ ok: boolean; error?: string }>;
+}
+
+function generateSixDigitCode(): string {
+  return String(Math.floor(100000 + Math.random() * 900000));
 }
 
 export const SaveToVaultModal: React.FC<SaveToVaultModalProps> = ({
@@ -46,7 +52,11 @@ export const SaveToVaultModal: React.FC<SaveToVaultModalProps> = ({
   const [fileName, setFileName] = useState(suggestedFileName);
   const [newVaultName, setNewVaultName] = useState('');
   const [newFolderName, setNewFolderName] = useState('General');
+  const [newVaultKey, setNewVaultKey] = useState('');
+  const [newVaultCode, setNewVaultCode] = useState('');
   const [newVaultError, setNewVaultError] = useState<string | null>(null);
+  const [newVaultKeyError, setNewVaultKeyError] = useState<string | null>(null);
+  const [newVaultCodeError, setNewVaultCodeError] = useState<string | null>(null);
   const [fileNameError, setFileNameError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,7 +65,11 @@ export const SaveToVaultModal: React.FC<SaveToVaultModalProps> = ({
     setMode('existing');
     setNewVaultName('');
     setNewFolderName('General');
+    setNewVaultKey('');
+    setNewVaultCode('');
     setNewVaultError(null);
+    setNewVaultKeyError(null);
+    setNewVaultCodeError(null);
     setFileNameError(null);
     setError(null);
     setFileName(suggestedFileName);
@@ -85,6 +99,8 @@ export const SaveToVaultModal: React.FC<SaveToVaultModalProps> = ({
     e.preventDefault();
     setError(null);
     setNewVaultError(null);
+    setNewVaultKeyError(null);
+    setNewVaultCodeError(null);
     setFileNameError(null);
 
     let hasError = false;
@@ -108,6 +124,19 @@ export const SaveToVaultModal: React.FC<SaveToVaultModalProps> = ({
         setNewVaultError('El nombre de la bóveda debe tener al menos 3 caracteres.');
         hasError = true;
       }
+
+      if (!newVaultKey.trim()) {
+        setNewVaultKeyError('Crea una clave de acceso para proteger esta bóveda.');
+        hasError = true;
+      } else if (newVaultKey.trim().length < 6) {
+        setNewVaultKeyError('La clave de la bóveda debe tener al menos 6 caracteres.');
+        hasError = true;
+      }
+
+      if (!/^\d{6}$/.test(newVaultCode.trim())) {
+        setNewVaultCodeError('Ingresa o genera un código de seguridad de 6 dígitos.');
+        hasError = true;
+      }
     }
 
     if (hasError) return;
@@ -125,6 +154,8 @@ export const SaveToVaultModal: React.FC<SaveToVaultModalProps> = ({
       newVaultName: newVaultName.trim(),
       newFolderName: newFolderName.trim() || 'General',
       fileName: trimmedFile,
+      accessKey: newVaultKey.trim(),
+      accessCode: newVaultCode.trim(),
     });
     if (!res.ok) {
       setNewVaultError(res.error || 'No se pudo crear la nueva bóveda.');
@@ -295,6 +326,90 @@ export const SaveToVaultModal: React.FC<SaveToVaultModalProps> = ({
                   onChange={(e) => setNewFolderName(e.target.value)}
                   className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-emerald focus:outline-none"
                 />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="new-vault-key-input"
+                  className="mb-1 block text-xs font-semibold text-neutral-700"
+                >
+                  Clave de acceso (mín. 6 caracteres) *
+                </label>
+                <input
+                  id="new-vault-key-input"
+                  type="password"
+                  aria-invalid={Boolean(newVaultKeyError)}
+                  aria-describedby={newVaultKeyError ? 'new-vault-key-error' : undefined}
+                  value={newVaultKey}
+                  onChange={(e) => {
+                    setNewVaultKey(e.target.value);
+                    if (newVaultKeyError) setNewVaultKeyError(null);
+                  }}
+                  placeholder="Clave para compartir acceso"
+                  className={`w-full rounded-xl border bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:outline-none ${
+                    newVaultKeyError
+                      ? 'border-rose-500 ring-2 ring-rose-500/20'
+                      : 'border-brand-silver focus:border-brand-emerald'
+                  }`}
+                />
+                {newVaultKeyError && (
+                  <p
+                    id="new-vault-key-error"
+                    role="alert"
+                    className="mt-1 text-[11px] font-medium text-rose-700"
+                  >
+                    {newVaultKeyError}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="new-vault-code-input"
+                    className="text-xs font-semibold text-neutral-700"
+                  >
+                    Código (6 dígitos) *
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewVaultCode(generateSixDigitCode());
+                      setNewVaultCodeError(null);
+                    }}
+                    className="text-[11px] font-semibold text-brand-pine hover:underline"
+                  >
+                    Generar
+                  </button>
+                </div>
+                <input
+                  id="new-vault-code-input"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  aria-invalid={Boolean(newVaultCodeError)}
+                  aria-describedby={newVaultCodeError ? 'new-vault-code-error' : undefined}
+                  value={newVaultCode}
+                  onChange={(e) => {
+                    setNewVaultCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                    if (newVaultCodeError) setNewVaultCodeError(null);
+                  }}
+                  placeholder="000000"
+                  className={`w-full rounded-xl border bg-brand-white px-3 py-2 font-mono text-sm tracking-[0.2em] text-neutral-900 focus:outline-none ${
+                    newVaultCodeError
+                      ? 'border-rose-500 ring-2 ring-rose-500/20'
+                      : 'border-brand-silver focus:border-brand-emerald'
+                  }`}
+                />
+                {newVaultCodeError && (
+                  <p
+                    id="new-vault-code-error"
+                    role="alert"
+                    className="mt-1 text-[11px] font-medium text-rose-700"
+                  >
+                    {newVaultCodeError}
+                  </p>
+                )}
               </div>
             </div>
           )}

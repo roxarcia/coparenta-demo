@@ -41,6 +41,8 @@ export interface VaultItem {
   name: string;
   folders: string[];
   description: string;
+  access_key?: string | null;
+  access_code?: string | null;
   created_at: string;
 }
 

@@ -76,6 +76,43 @@ function normalizeSharedLink(raw: Partial<SharedLink>): SharedLink {
   };
 }
 
+const VAULT_META_REGEX = /\n?<!--CPVAULT:(\{[\s\S]*?\})-->$/;
+
+function encodeVaultDescription(
+  plainDescription: string,
+  accessKey?: string | null,
+  accessCode?: string | null
+): string {
+  const cleanDesc = plainDescription.replace(VAULT_META_REGEX, '').trim();
+  const k = accessKey?.trim();
+  const c = accessCode?.trim();
+  if (!k && !c) return cleanDesc;
+  const meta = JSON.stringify({ k: k || null, c: c || null });
+  return `${cleanDesc}\n<!--CPVAULT:${meta}-->`;
+}
+
+function decodeVaultItem(raw: VaultItem): VaultItem {
+  const desc = raw.description || '';
+  const match = desc.match(VAULT_META_REGEX);
+  let parsedKey = raw.access_key ?? null;
+  let parsedCode = raw.access_code ?? null;
+  if (match) {
+    try {
+      const parsed = JSON.parse(match[1]) as { k?: string | null; c?: string | null };
+      parsedKey = parsed.k ?? parsedKey;
+      parsedCode = parsed.c ?? parsedCode;
+    } catch {
+      // ignore malformed metadata
+    }
+  }
+  return {
+    ...raw,
+    description: desc.replace(VAULT_META_REGEX, '').trim(),
+    access_key: parsedKey,
+    access_code: parsedCode,
+  };
+}
+
 function readLocalVaults(): VaultItem[] {
   try {
     const raw = localStorage.getItem(LS_VAULTS_KEY);
@@ -88,7 +125,7 @@ function readLocalVaults(): VaultItem[] {
       localStorage.setItem(LS_VAULTS_KEY, JSON.stringify(defaults));
       return defaults;
     }
-    return JSON.parse(raw) as VaultItem[];
+    return (JSON.parse(raw) as VaultItem[]).map(decodeVaultItem);
   } catch {
     return [];
   }
@@ -155,7 +192,7 @@ export async function fetchVaults(): Promise<VaultApiResponse<VaultItem[]>> {
         if (seedError) throw seedError;
         return {
           ok: true,
-          data: (seeded as VaultItem[]) || [],
+          data: ((seeded as VaultItem[]) || []).map(decodeVaultItem),
           source: 'supabase',
           securityMeta,
         };
@@ -163,7 +200,7 @@ export async function fetchVaults(): Promise<VaultApiResponse<VaultItem[]>> {
 
       return {
         ok: true,
-        data: data as VaultItem[],
+        data: (data as VaultItem[]).map(decodeVaultItem),
         source: 'supabase',
         securityMeta,
       };
@@ -187,6 +224,8 @@ export async function createVault(params: {
   name: string;
   folders?: string[];
   description?: string;
+  accessKey?: string;
+  accessCode?: string;
 }): Promise<VaultApiResponse<VaultItem>> {
   const securityMeta = buildSecurityMeta();
   const cleanName = params.name.trim().replace(/\s+/g, '_');
@@ -203,11 +242,13 @@ export async function createVault(params: {
 
   const folders =
     params.folders && params.folders.length > 0 ? params.folders : ['General'];
+  const plainDesc =
+    params.description?.trim() || 'Bóveda personalizada cifrada AES-256 Zero-Knowledge.';
+  const encodedDesc = encodeVaultDescription(plainDesc, params.accessKey, params.accessCode);
   const payload = {
     name: cleanName,
     folders,
-    description:
-      params.description?.trim() || 'Bóveda personalizada cifrada AES-256 Zero-Knowledge.',
+    description: encodedDesc,
   };
 
   if (isSupabaseConfigured && supabase) {
@@ -252,7 +293,7 @@ export async function createVault(params: {
       }
       return {
         ok: true,
-        data: data as VaultItem,
+        data: decodeVaultItem(data as VaultItem),
         source: 'supabase',
         securityMeta,
       };
@@ -285,12 +326,12 @@ export async function createVault(params: {
     };
   }
 
-  const created: VaultItem = {
+  const created: VaultItem = decodeVaultItem({
     ...payload,
     id: generateUuidFallback(),
     created_at: new Date().toISOString(),
-  };
-  writeLocalVaults([...current, created]);
+  });
+  writeLocalVaults([...current, { ...created, description: encodedDesc }]);
   return {
     ok: true,
     data: created,
@@ -373,7 +414,7 @@ export async function updateVault(
 
       return {
         ok: true,
-        data: data as VaultItem,
+        data: decodeVaultItem(data as VaultItem),
         source: 'supabase',
         securityMeta,
       };
@@ -734,16 +775,21 @@ export async function createSharedLink(params: {
   vaultName?: string | null;
   fileName: string;
   expiresAt: string;
+  customSecurityCode?: string;
 }): Promise<VaultApiResponse<SharedLink>> {
   const securityMeta = buildSecurityMeta();
   const permission: SharePermission = params.permission === 'editor' ? 'editor' : 'viewer';
+  const cleanCustomCode = params.customSecurityCode?.trim();
   const basePayload = {
     token: generateShareToken(permission),
     scope: params.scope,
     vault_name: params.vaultName || null,
     document_id: params.scope === 'document' ? params.documentId || null : null,
     file_name: params.fileName,
-    security_code: generateSecurityCode(6),
+    security_code:
+      cleanCustomCode && cleanCustomCode.length === 6
+        ? cleanCustomCode
+        : generateSecurityCode(6),
     expires_at: params.expiresAt,
     is_active: true,
   };

@@ -60,6 +60,7 @@ export function useShareLinks(
       vaultName?: string | null;
       fileName: string;
       expiresAt: string;
+      customSecurityCode?: string;
     }) => {
       setIsCreating(true);
       try {
