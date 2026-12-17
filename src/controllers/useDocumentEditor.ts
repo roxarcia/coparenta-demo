@@ -1,12 +1,8 @@
 /**
  * CoParenta by CobraTEK — Controlador: useDocumentEditor
- * Gestiona el cuestionario paso a paso (3 pasos) para los 3 documentos:
- *  - Manutención Infantil (`/crear-documento/manutencion`)
- *  - Permiso de Viaje (`/crear-documento/permiso-viaje`)
- *  - Distribución de Bienes (`/crear-documento/distribucion-bienes`)
- *
- * Todos los campos inician 100% vacíos; las acciones de edición avanzada, descarga,
- * firma y guardado permanecen bloqueadas hasta finalizar el cuestionario.
+ * Cuestionarios por secciones separadas (primer progenitor, segundo progenitor, menor,
+ * cálculo/inventario y condiciones finales) con validación en vivo y bloqueo automático
+ * del botón Continuar hasta completar y validar los campos requeridos.
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -37,12 +33,19 @@ import {
   generateChildSupportDocumentHtml,
   generateTravelAuthDocumentHtml,
 } from '../utils/documentExport';
+import {
+  validateCurrencyValue,
+  validateDecimalRange,
+  validateIntegerRange,
+  validatePhoneValue,
+} from '../utils/fieldValidation';
 
 const MAX_PROOF_ATTACHMENTS = 5;
 
 const STEP_TITLES_BY_TYPE: Record<LegalTemplateType, string[]> = {
   manutencion: [
-    'Datos de los progenitores',
+    'Datos del primer progenitor (Custodio)',
+    'Datos del segundo progenitor (Obligado)',
     'Datos del menor',
     'Cálculo de cuota y comprobantes',
     'Condiciones de pago y acuerdos',
@@ -50,11 +53,14 @@ const STEP_TITLES_BY_TYPE: Record<LegalTemplateType, string[]> = {
   'permiso-viaje': [
     'Datos del progenitor autorizante',
     'Datos del menor',
-    'Acompañante e itinerario',
+    'Datos del acompañante',
+    'Itinerario del viaje',
     'Autorización médica y notas',
   ],
   'distribucion-bienes': [
-    'Datos de las partes y vigencia',
+    'Datos de la primera parte (Parte A)',
+    'Datos de la segunda parte (Parte B)',
+    'Jurisdicción y vigencia',
     'Inventario de activos y pasivos',
     'Condiciones de adjudicación',
   ],
@@ -99,7 +105,6 @@ export function useDocumentEditor(
   const stepTitles = STEP_TITLES_BY_TYPE[activeTemplateType];
   const totalSteps = stepTitles.length;
 
-  // Sincronizar cuando cambia el parámetro :tipo de la ruta o se abre un documento para editar
   useEffect(() => {
     setActiveTemplateType(initialType);
     setIsAdvancedEditorOpen(false);
@@ -207,22 +212,28 @@ export function useDocumentEditor(
     if (activeTemplateType === 'manutencion') {
       const checks = [
         Boolean(childSupportForm.custodialParentName.trim()),
-        Boolean(childSupportForm.obligatedParentName.trim()),
+        Boolean(childSupportForm.custodialParentId.trim()),
         Boolean(childSupportForm.jurisdiction.trim()),
+        Boolean(childSupportForm.obligatedParentName.trim()),
+        Boolean(childSupportForm.obligatedParentId.trim()),
         Boolean(childSupportForm.minorName.trim()),
-        Boolean(childSupportForm.minorAge.trim()),
-        Boolean(childSupportForm.custodialParentIncome.trim()),
-        Boolean(childSupportForm.obligatedParentIncome.trim()),
+        Boolean(childSupportForm.minorAge.trim()) &&
+          !validateIntegerRange(childSupportForm.minorAge, 0, 25, 'La edad'),
+        Boolean(childSupportForm.custodialParentIncome.trim()) &&
+          !validateCurrencyValue(childSupportForm.custodialParentIncome),
+        Boolean(childSupportForm.obligatedParentIncome.trim()) &&
+          !validateCurrencyValue(childSupportForm.obligatedParentIncome),
         childSupportForm.proofAttachments.length > 0,
-        Boolean(childSupportForm.paymentDayOfMonth.trim()),
+        Boolean(childSupportForm.paymentDayOfMonth.trim()) &&
+          !validateIntegerRange(childSupportForm.paymentDayOfMonth, 1, 28, 'El día de pago'),
         Boolean(childSupportForm.paymentMethod.trim()),
       ];
-      const filled = checks.filter(Boolean).length;
-      return Math.min(95, Math.round((filled / checks.length) * 100));
+      return Math.min(95, Math.round((checks.filter(Boolean).length / checks.length) * 100));
     }
     if (activeTemplateType === 'permiso-viaje') {
       const checks = [
         Boolean(travelAuthForm.authorizingParentName.trim()),
+        Boolean(travelAuthForm.authorizingParentId.trim()),
         Boolean(travelAuthForm.minorName.trim()),
         Boolean(travelAuthForm.minorDocumentId.trim()),
         Boolean(travelAuthForm.travelingCompanionName.trim()),
@@ -230,23 +241,25 @@ export function useDocumentEditor(
         Boolean(travelAuthForm.companionDocumentId.trim()),
         Boolean(travelAuthForm.destinationCountryCity.trim()),
         Boolean(travelAuthForm.departureDate.trim()),
-        Boolean(travelAuthForm.returnDate.trim()),
-        Boolean(travelAuthForm.emergencyPhone.trim()),
+        Boolean(travelAuthForm.returnDate.trim()) &&
+          (!travelAuthForm.departureDate || travelAuthForm.returnDate >= travelAuthForm.departureDate),
+        Boolean(travelAuthForm.emergencyPhone.trim()) &&
+          !validatePhoneValue(travelAuthForm.emergencyPhone),
         !travelAuthForm.includeMedicalAuth || Boolean(travelAuthForm.medicalNotes.trim()),
       ];
-      const filled = checks.filter(Boolean).length;
-      return Math.min(95, Math.round((filled / checks.length) * 100));
+      return Math.min(95, Math.round((checks.filter(Boolean).length / checks.length) * 100));
     }
     const checks = [
       Boolean(assetDistributionForm.partyAName.trim()),
+      Boolean(assetDistributionForm.partyAId.trim()),
       Boolean(assetDistributionForm.partyBName.trim()),
+      Boolean(assetDistributionForm.partyBId.trim()),
       Boolean(assetDistributionForm.jurisdiction.trim()),
       Boolean(assetDistributionForm.effectiveDate.trim()),
       assetDistributionCalc.hasValues || Boolean(assetDistributionForm.otherAssetsDescription.trim()),
       Boolean(assetDistributionForm.adjudicationDescription.trim()),
     ];
-    const filled = checks.filter(Boolean).length;
-    return Math.min(95, Math.round((filled / checks.length) * 100));
+    return Math.min(95, Math.round((checks.filter(Boolean).length / checks.length) * 100));
   }, [
     activeTemplateType,
     assetDistributionCalc.hasValues,
@@ -262,108 +275,155 @@ export function useDocumentEditor(
         if (step === 1) {
           if (
             !childSupportForm.custodialParentName.trim() ||
-            !childSupportForm.obligatedParentName.trim() ||
+            !childSupportForm.custodialParentId.trim() ||
             !childSupportForm.jurisdiction.trim()
           ) {
-            return 'Completa los nombres de ambos progenitores y la jurisdicción para continuar.';
+            return 'Completa el nombre, documento de identidad y jurisdicción del primer progenitor.';
           }
         }
         if (step === 2) {
-          if (!childSupportForm.minorName.trim() || !childSupportForm.minorAge.trim()) {
-            return 'Completa el nombre completo y la edad del menor para continuar.';
+          if (
+            !childSupportForm.obligatedParentName.trim() ||
+            !childSupportForm.obligatedParentId.trim()
+          ) {
+            return 'Completa el nombre y documento de identidad del segundo progenitor.';
           }
         }
         if (step === 3) {
-          const incA = Number(childSupportForm.custodialParentIncome);
-          const incB = Number(childSupportForm.obligatedParentIncome);
-          if (
-            !childSupportForm.custodialParentIncome.trim() ||
-            !childSupportForm.obligatedParentIncome.trim() ||
-            Number.isNaN(incA) ||
-            Number.isNaN(incB) ||
-            incA + incB <= 0
-          ) {
-            return 'Ingresa los ingresos mensuales de ambos progenitores para calcular la cuota proporcional.';
+          if (!childSupportForm.minorName.trim() || !childSupportForm.minorAge.trim()) {
+            return 'Completa el nombre y la edad del menor.';
           }
-          if (childSupportForm.proofAttachments.length === 0) {
-            return 'Adjunta al menos un comprobante de ingresos o de pago de gastos antes de continuar.';
-          }
+          const ageErr = validateIntegerRange(childSupportForm.minorAge, 0, 25, 'La edad');
+          if (ageErr) return ageErr;
         }
         if (step === 4) {
-          const day = Number(childSupportForm.paymentDayOfMonth);
           if (
-            !childSupportForm.paymentDayOfMonth.trim() ||
-            Number.isNaN(day) ||
-            day < 1 ||
-            day > 28
+            !childSupportForm.custodialParentIncome.trim() ||
+            !childSupportForm.obligatedParentIncome.trim()
           ) {
-            return 'Indica un día límite de pago válido entre 1 y 28.';
+            return 'Ingresa los ingresos mensuales de ambos progenitores.';
           }
+          const moneyErr =
+            validateCurrencyValue(childSupportForm.custodialParentIncome) ||
+            validateCurrencyValue(childSupportForm.obligatedParentIncome) ||
+            validateCurrencyValue(childSupportForm.schoolExpense) ||
+            validateCurrencyValue(childSupportForm.healthInsuranceExpense);
+          if (moneyErr) return moneyErr;
+          if (!childSupportCalc.hasIncomeData) {
+            return 'Los ingresos combinados deben ser mayores a 0.';
+          }
+          if (childSupportForm.proofAttachments.length === 0) {
+            return 'Adjunta al menos un comprobante de ingresos o de pago de gastos.';
+          }
+        }
+        if (step === 5) {
+          if (!childSupportForm.paymentDayOfMonth.trim()) {
+            return 'Indica el día límite de pago mensual.';
+          }
+          const dayErr = validateIntegerRange(
+            childSupportForm.paymentDayOfMonth,
+            1,
+            28,
+            'El día de pago'
+          );
+          if (dayErr) return dayErr;
           if (!childSupportForm.paymentMethod.trim()) {
-            return 'Especifica el método de pago acordado para finalizar el documento.';
+            return 'Especifica el método de pago acordado.';
           }
         }
       } else if (activeTemplateType === 'permiso-viaje') {
         if (step === 1) {
-          if (!travelAuthForm.authorizingParentName.trim()) {
-            return 'Completa el nombre del progenitor que autoriza el viaje para continuar.';
+          if (
+            !travelAuthForm.authorizingParentName.trim() ||
+            !travelAuthForm.authorizingParentId.trim()
+          ) {
+            return 'Completa el nombre y documento de identidad del progenitor autorizante.';
           }
         }
         if (step === 2) {
           if (!travelAuthForm.minorName.trim() || !travelAuthForm.minorDocumentId.trim()) {
-            return 'Completa el nombre completo y el pasaporte o documento de identidad del menor.';
+            return 'Completa el nombre completo y pasaporte o documento del menor.';
           }
         }
         if (step === 3) {
           if (
             !travelAuthForm.travelingCompanionName.trim() ||
             !travelAuthForm.companionRelation.trim() ||
-            !travelAuthForm.companionDocumentId.trim() ||
+            !travelAuthForm.companionDocumentId.trim()
+          ) {
+            return 'Completa los datos y documento del acompañante responsable.';
+          }
+        }
+        if (step === 4) {
+          if (
             !travelAuthForm.destinationCountryCity.trim() ||
             !travelAuthForm.departureDate.trim() ||
             !travelAuthForm.returnDate.trim() ||
             !travelAuthForm.emergencyPhone.trim()
           ) {
-            return 'Completa los datos del acompañante, destino, fechas del viaje y teléfono de emergencia.';
+            return 'Completa destino, fechas del viaje y teléfono de emergencia.';
           }
           if (travelAuthForm.returnDate < travelAuthForm.departureDate) {
             return 'La fecha de regreso no puede ser anterior a la fecha de salida.';
           }
+          const phoneErr = validatePhoneValue(travelAuthForm.emergencyPhone);
+          if (phoneErr) return phoneErr;
         }
-        if (step === 4) {
+        if (step === 5) {
           if (travelAuthForm.includeMedicalAuth && !travelAuthForm.medicalNotes.trim()) {
-            return 'Describe las indicaciones médicas o usa "Ayúdame a responder" para completar la cláusula médica.';
+            return 'Describe las indicaciones médicas o usa "Ayúdame a responder".';
           }
         }
       } else if (activeTemplateType === 'distribucion-bienes') {
         if (step === 1) {
           if (
             !assetDistributionForm.partyAName.trim() ||
-            !assetDistributionForm.partyBName.trim() ||
-            !assetDistributionForm.jurisdiction.trim() ||
-            !assetDistributionForm.effectiveDate.trim()
+            !assetDistributionForm.partyAId.trim()
           ) {
-            return 'Completa los nombres de ambas partes, la jurisdicción y la fecha de vigencia.';
+            return 'Completa el nombre y documento de identidad de la primera parte.';
           }
         }
         if (step === 2) {
-          const pctStr = assetDistributionForm.partyASharePercent.trim();
-          if (pctStr !== '') {
-            const pct = Number(pctStr);
-            if (Number.isNaN(pct) || pct < 0 || pct > 100) {
-              return 'El porcentaje de la Parte A debe estar entre 0 y 100.';
-            }
+          if (
+            !assetDistributionForm.partyBName.trim() ||
+            !assetDistributionForm.partyBId.trim()
+          ) {
+            return 'Completa el nombre y documento de identidad de la segunda parte.';
           }
+        }
+        if (step === 3) {
+          if (
+            !assetDistributionForm.jurisdiction.trim() ||
+            !assetDistributionForm.effectiveDate.trim()
+          ) {
+            return 'Completa la jurisdicción y la fecha de vigencia.';
+          }
+        }
+        if (step === 4) {
+          const moneyErr =
+            validateCurrencyValue(assetDistributionForm.realEstateValue) ||
+            validateCurrencyValue(assetDistributionForm.financialAssetsValue) ||
+            validateCurrencyValue(assetDistributionForm.vehiclesAndMovablesValue) ||
+            validateCurrencyValue(assetDistributionForm.mortgageDebtValue) ||
+            validateCurrencyValue(assetDistributionForm.otherDebtsValue);
+          if (moneyErr) return moneyErr;
+          const pctErr = validateDecimalRange(
+            assetDistributionForm.partyASharePercent,
+            0,
+            100,
+            'El porcentaje'
+          );
+          if (pctErr) return pctErr;
           if (
             !assetDistributionCalc.hasValues &&
             !assetDistributionForm.otherAssetsDescription.trim()
           ) {
-            return 'Registra al menos un activo o pasivo en el inventario común para continuar.';
+            return 'Registra al menos un activo o pasivo en el inventario común.';
           }
         }
-        if (step === 3) {
+        if (step === 5) {
           if (!assetDistributionForm.adjudicationDescription.trim()) {
-            return 'Describe las condiciones de adjudicación y entrega o usa "Ayúdame a responder".';
+            return 'Describe las condiciones de adjudicación o usa "Ayúdame a responder".';
           }
         }
       }
@@ -373,9 +433,15 @@ export function useDocumentEditor(
       activeTemplateType,
       assetDistributionCalc.hasValues,
       assetDistributionForm,
+      childSupportCalc.hasIncomeData,
       childSupportForm,
       travelAuthForm,
     ]
+  );
+
+  const isCurrentStepValid = useMemo(
+    () => validateStep(currentStep) === null,
+    [currentStep, validateStep]
   );
 
   const goToNextStep = useCallback(() => {
@@ -414,7 +480,6 @@ export function useDocumentEditor(
 
   const addProofAttachments = useCallback((files: FileList | null) => {
     if (!files || files.length === 0) return;
-    // Copia síncrona antes de que e.target.value = '' vacíe el FileList vivo del DOM
     const incoming = Array.from(files);
     setProofError(null);
 
@@ -512,6 +577,7 @@ export function useDocumentEditor(
     totalSteps,
     stepTitles,
     completionProgress,
+    isCurrentStepValid,
     isCompleted,
     stepValidationError,
     setStepValidationError,

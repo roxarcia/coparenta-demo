@@ -1,15 +1,7 @@
 /**
  * CoParenta by CobraTEK — Vista: DocumentBuilderView (Ruta `/crear-documento/:tipo`)
- * Cuestionario guiado paso a paso (3 pasos) para las 3 plantillas:
- *  - Manutención Infantil (`/crear-documento/manutencion`)
- *  - Permiso de Viaje (`/crear-documento/permiso-viaje`)
- *  - Distribución de Bienes (`/crear-documento/distribucion-bienes`)
- *
- * Características:
- *  - Plantilla bloqueada al seleccionarla (sin intercambio libre entre plantillas)
- *  - Campos de texto vacíos sin placeholders de ejemplo y campos de monto tipo moneda con decimales sin asumir dólares
- *  - Carga de comprobantes de ingresos/gastos integrada en el paso de cálculo de cuota
- *  - Edición avanzada, descargas (.PDF/.DOCX), correo, firma y guardado en bóveda bloqueados hasta finalizar el cuestionario
+ * Cuestionarios por secciones separadas con panel redimensionable, barra de progreso
+ * minimalista, validaciones en línea con borde rojo y bloqueo automático de Continuar.
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -31,7 +23,6 @@ import {
   GripVertical,
   Italic,
   List,
-  Lock,
   Mail,
   Paperclip,
   PenTool,
@@ -53,6 +44,11 @@ import { useSignature } from '../controllers/useSignature';
 import { useVaultStorage } from '../controllers/useVaultStorage';
 import { ActorProfile, LegalTemplateType } from '../models/types';
 import { formatMonetaryAmount } from '../utils/documentExport';
+import {
+  validateDecimalRange,
+  validateIntegerRange,
+  validatePhoneValue,
+} from '../utils/fieldValidation';
 
 interface DocumentBuilderViewProps {
   activeActor: ActorProfile;
@@ -76,6 +72,14 @@ function parseTemplateType(raw?: string): LegalTemplateType {
   if (raw === 'permiso-viaje') return 'permiso-viaje';
   if (raw === 'distribucion-bienes') return 'distribucion-bienes';
   return 'manutencion';
+}
+
+function inputClasses(hasError: boolean): string {
+  return `w-full rounded-xl border bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:outline-none ${
+    hasError
+      ? 'border-rose-500 ring-1 ring-rose-200 focus:border-rose-600'
+      : 'border-brand-silver focus:border-brand-pine'
+  }`;
 }
 
 export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
@@ -121,6 +125,28 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
   } | null>(null);
   const [savedSnapshot, setSavedSnapshot] = useState<string>('');
   const [emailContext, setEmailContext] = useState<EmailDraftContext | null>(null);
+
+  // Validaciones en línea para campos numéricos, fechas y teléfonos
+  const minorAgeError = validateIntegerRange(editor.childSupportForm.minorAge, 0, 25, 'La edad');
+  const paymentDayError = validateIntegerRange(
+    editor.childSupportForm.paymentDayOfMonth,
+    1,
+    28,
+    'El día de pago'
+  );
+  const travelDateError =
+    editor.travelAuthForm.departureDate &&
+    editor.travelAuthForm.returnDate &&
+    editor.travelAuthForm.returnDate < editor.travelAuthForm.departureDate
+      ? 'La fecha de regreso no puede ser anterior a la fecha de salida.'
+      : null;
+  const emergencyPhoneError = validatePhoneValue(editor.travelAuthForm.emergencyPhone);
+  const partyAShareError = validateDecimalRange(
+    editor.assetDistributionForm.partyASharePercent,
+    0,
+    100,
+    'El porcentaje'
+  );
 
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)');
@@ -345,7 +371,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
 
   return (
     <main className="pb-12" aria-label="Constructor de documentos">
-      {/* Banner superior con tipografía ampliada y sin selector de otras plantillas */}
+      {/* Banner superior */}
       <section className="brand-banner-gradient px-5 pb-14 pt-8 text-brand-white sm:px-8">
         <div className="mx-auto flex max-w-7xl flex-col justify-between gap-4 lg:flex-row lg:items-end">
           <div>
@@ -358,7 +384,6 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            {/* Toggle compacto con pequeñas flechas */}
             <button
               type="button"
               role="switch"
@@ -397,7 +422,6 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
           </div>
         )}
 
-        {/* Recibo de guardado en bóveda */}
         {saveReceipt && (
           <div
             role="status"
@@ -431,45 +455,26 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
           </div>
         )}
 
-        {/* BARRA DE PROGRESO (acciones bloqueadas hasta finalizar el cuestionario) */}
+        {/* BARRA DE PROGRESO MINIMALISTA (mientras se llena) O BARRA DE ACCIONES (al finalizar) */}
         {!editor.isCompleted ? (
-          <div className="mb-6 rounded-2xl border border-brand-silver bg-brand-white p-4 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-brand-tint text-brand-pine">
-                  <Lock className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <div>
-                  <p className="text-xs font-bold text-neutral-900">
-                    Progreso del documento:{' '}
-                    <span className="text-brand-pine">
-                      {editor.stepTitles[editor.currentStep - 1]}
-                    </span>
-                  </p>
-                  <p className="text-xs text-brand-steel">
-                    Completa el cuestionario para habilitar edición avanzada, descargas, firma
-                    electrónica y guardado en bóveda.
-                  </p>
-                </div>
-              </div>
-              <span className="rounded-full bg-brand-tint px-3 py-1 font-mono text-xs font-bold text-brand-pine">
-                {progressPercent}%
-              </span>
-            </div>
-
+          <div className="mb-5 flex items-center gap-3 rounded-2xl border border-brand-silver bg-brand-white px-4 py-3 shadow-sm">
+            <span className="shrink-0 text-xs font-semibold text-brand-steel">Progreso</span>
             <div
               role="progressbar"
-              aria-label="Progreso de completado del documento"
+              aria-label="Progreso del documento"
               aria-valuenow={progressPercent}
               aria-valuemin={0}
               aria-valuemax={100}
-              className="mt-3 h-2 w-full overflow-hidden rounded-full bg-brand-surface"
+              className="h-2 flex-1 overflow-hidden rounded-full bg-brand-surface"
             >
               <div
                 className="h-full rounded-full bg-brand-pine transition-all duration-300"
                 style={{ width: `${progressPercent}%` }}
               />
             </div>
+            <span className="shrink-0 rounded-full bg-brand-tint px-2.5 py-0.5 font-mono text-xs font-bold text-brand-pine">
+              {progressPercent}%
+            </span>
           </div>
         ) : (
           <div className="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-brand-emerald bg-brand-white p-3.5 shadow-sm">
@@ -565,7 +570,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
           </div>
         )}
 
-        {/* DISTRIBUCIÓN REDIMENSIONABLE (RESIZABLE) SEGÚN EL TOGGLE DE VISTA PREVIA */}
+        {/* DISTRIBUCIÓN REDIMENSIONABLE */}
         <div
           ref={splitContainerRef}
           className={
@@ -574,7 +579,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
               : 'mx-auto max-w-3xl'
           }
         >
-          {/* PANEL IZQUIERDO: CUESTIONARIO O RESUMEN COMPLETADO */}
+          {/* PANEL IZQUIERDO: CUESTIONARIO */}
           <section
             aria-label="Cuestionario del documento"
             style={
@@ -595,9 +600,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                       Cuestionario completado
                     </h2>
                     <p className="mt-1 text-xs leading-relaxed text-brand-steel">
-                      Tu documento está ensamblado y listo. Ya puedes usar la barra superior para
-                      abrir el editor avanzado, descargar en PDF o DOCX, enviarlo por correo,
-                      firmarlo electrónicamente o guardarlo en tu bóveda cifrada.
+                      Documento listo para edición avanzada, descarga, firma o resguardo en bóveda.
                     </p>
                   </div>
                 </div>
@@ -678,13 +681,12 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                     className="inline-flex items-center gap-1.5 rounded-xl border border-brand-silver bg-brand-soft px-3.5 py-2 text-xs font-semibold text-neutral-800 transition hover:border-brand-pine hover:text-brand-pine"
                   >
                     <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                    Modificar respuestas del cuestionario
+                    Modificar respuestas
                   </button>
                 </div>
               </div>
             ) : (
               <div className="modular-card space-y-5 p-5">
-                {/* Encabezado limpio de sección sin etiquetas "Paso X de Y" */}
                 <div className="flex items-center justify-between gap-2 border-b border-brand-silver pb-3.5">
                   <h2 className="font-title text-base font-bold text-neutral-900">
                     {editor.stepTitles[editor.currentStep - 1]}
@@ -695,7 +697,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                       return (
                         <span
                           key={sectionNum}
-                          className={`h-2 w-5 rounded-full transition ${
+                          className={`h-2 w-4 rounded-full transition ${
                             sectionNum < editor.currentStep
                               ? 'bg-brand-emerald'
                               : sectionNum === editor.currentStep
@@ -708,18 +710,8 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                   </div>
                 </div>
 
-                {editor.stepValidationError && (
-                  <div
-                    role="alert"
-                    className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
-                  >
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{editor.stepValidationError}</span>
-                  </div>
-                )}
-
                 {/* ========================================================== */}
-                {/* PLANTILLA 1: MANUTENCIÓN INFANTIL (PROGENITORES Y MENOR SEPARADOS) */}
+                {/* 1. MANUTENCIÓN INFANTIL (5 SECCIONES SEPARADAS)            */}
                 {/* ========================================================== */}
                 {editor.activeTemplateType === 'manutencion' && (
                   <>
@@ -730,7 +722,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                             htmlFor="cs-custodial-name"
                             className="mb-1 block text-xs font-semibold text-neutral-800"
                           >
-                            Nombre del Progenitor Custodio *
+                            Nombre completo del Progenitor Custodio *
                           </label>
                           <input
                             id="cs-custodial-name"
@@ -742,28 +734,28 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                 custodialParentName: e.target.value,
                               }))
                             }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
+                            className={inputClasses(false)}
                           />
                         </div>
 
                         <div>
                           <label
-                            htmlFor="cs-obligated-name"
+                            htmlFor="cs-custodial-id"
                             className="mb-1 block text-xs font-semibold text-neutral-800"
                           >
-                            Nombre del Progenitor Obligado *
+                            Documento de identidad *
                           </label>
                           <input
-                            id="cs-obligated-name"
+                            id="cs-custodial-id"
                             type="text"
-                            value={editor.childSupportForm.obligatedParentName}
+                            value={editor.childSupportForm.custodialParentId}
                             onChange={(e) =>
                               editor.setChildSupportForm((p) => ({
                                 ...p,
-                                obligatedParentName: e.target.value,
+                                custodialParentId: e.target.value,
                               }))
                             }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
+                            className={inputClasses(false)}
                           />
                         </div>
 
@@ -784,15 +776,61 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                 jurisdiction: e.target.value,
                               }))
                             }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
+                            className={inputClasses(false)}
                           />
                         </div>
                       </div>
                     )}
 
                     {editor.currentStep === 2 && (
-                      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                        <div className="sm:col-span-2">
+                      <div className="space-y-3.5">
+                        <div>
+                          <label
+                            htmlFor="cs-obligated-name"
+                            className="mb-1 block text-xs font-semibold text-neutral-800"
+                          >
+                            Nombre completo del Progenitor Obligado *
+                          </label>
+                          <input
+                            id="cs-obligated-name"
+                            type="text"
+                            value={editor.childSupportForm.obligatedParentName}
+                            onChange={(e) =>
+                              editor.setChildSupportForm((p) => ({
+                                ...p,
+                                obligatedParentName: e.target.value,
+                              }))
+                            }
+                            className={inputClasses(false)}
+                          />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="cs-obligated-id"
+                            className="mb-1 block text-xs font-semibold text-neutral-800"
+                          >
+                            Documento de identidad *
+                          </label>
+                          <input
+                            id="cs-obligated-id"
+                            type="text"
+                            value={editor.childSupportForm.obligatedParentId}
+                            onChange={(e) =>
+                              editor.setChildSupportForm((p) => ({
+                                ...p,
+                                obligatedParentId: e.target.value,
+                              }))
+                            }
+                            className={inputClasses(false)}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {editor.currentStep === 3 && (
+                      <div className="space-y-3.5">
+                        <div>
                           <label
                             htmlFor="cs-minor-name"
                             className="mb-1 block text-xs font-semibold text-neutral-800"
@@ -809,36 +847,69 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                 minorName: e.target.value,
                               }))
                             }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
+                            className={inputClasses(false)}
                           />
                         </div>
 
-                        <div className="sm:col-span-2">
-                          <label
-                            htmlFor="cs-minor-age"
-                            className="mb-1 block text-xs font-semibold text-neutral-800"
-                          >
-                            Edad del menor *
-                          </label>
-                          <input
-                            id="cs-minor-age"
-                            type="number"
-                            min={0}
-                            max={25}
-                            value={editor.childSupportForm.minorAge}
-                            onChange={(e) =>
-                              editor.setChildSupportForm((p) => ({
-                                ...p,
-                                minorAge: e.target.value,
-                              }))
-                            }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
-                          />
+                        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                          <div>
+                            <label
+                              htmlFor="cs-minor-age"
+                              className="mb-1 block text-xs font-semibold text-neutral-800"
+                            >
+                              Edad del menor (años) *
+                            </label>
+                            <input
+                              id="cs-minor-age"
+                              type="text"
+                              inputMode="numeric"
+                              aria-invalid={Boolean(minorAgeError)}
+                              aria-describedby={minorAgeError ? 'cs-minor-age-error' : undefined}
+                              value={editor.childSupportForm.minorAge}
+                              onChange={(e) =>
+                                editor.setChildSupportForm((p) => ({
+                                  ...p,
+                                  minorAge: e.target.value,
+                                }))
+                              }
+                              className={inputClasses(Boolean(minorAgeError))}
+                            />
+                            {minorAgeError && (
+                              <p
+                                id="cs-minor-age-error"
+                                role="alert"
+                                className="mt-1 text-[11px] font-medium text-rose-700"
+                              >
+                                {minorAgeError}
+                              </p>
+                            )}
+                          </div>
+
+                          <div>
+                            <label
+                              htmlFor="cs-minor-doc"
+                              className="mb-1 block text-xs font-semibold text-neutral-800"
+                            >
+                              Documento / Registro de identidad
+                            </label>
+                            <input
+                              id="cs-minor-doc"
+                              type="text"
+                              value={editor.childSupportForm.minorDocumentId}
+                              onChange={(e) =>
+                                editor.setChildSupportForm((p) => ({
+                                  ...p,
+                                  minorDocumentId: e.target.value,
+                                }))
+                              }
+                              className={inputClasses(false)}
+                            />
+                          </div>
                         </div>
                       </div>
                     )}
 
-                    {editor.currentStep === 3 && (
+                    {editor.currentStep === 4 && (
                       <div className="space-y-4">
                         <div>
                           <label
@@ -856,7 +927,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                 currency: e.target.value,
                               }))
                             }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
+                            className={inputClasses(false)}
                           >
                             {CURRENCY_OPTIONS.map((opt) => (
                               <option key={opt.value} value={opt.value}>
@@ -948,7 +1019,6 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                           </div>
                         </div>
 
-                        {/* Carga integrada de comprobantes de ingresos y gastos */}
                         <div className="rounded-xl border border-brand-silver bg-brand-soft p-3.5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div>
@@ -956,8 +1026,8 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                 Comprobantes de ingresos y pagos *
                               </p>
                               <p className="text-[11px] text-brand-steel">
-                                Adjunta constancias salariales, recibos escolares o seguro médico
-                                (máx. {editor.maxProofAttachments} archivos).
+                                Adjunta al menos 1 soporte (máx. {editor.maxProofAttachments}{' '}
+                                archivos).
                               </p>
                             </div>
                             <div>
@@ -1027,7 +1097,6 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                           )}
                         </div>
 
-                        {/* Resumen de cálculo proporcional en vivo */}
                         <div className="rounded-xl border border-brand-emerald/40 bg-brand-tint p-3.5 text-xs">
                           <p className="font-bold text-brand-pine">
                             Cálculo Proporcional en Tiempo Real
@@ -1075,7 +1144,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                       </div>
                     )}
 
-                    {editor.currentStep === 4 && (
+                    {editor.currentStep === 5 && (
                       <div className="space-y-4">
                         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                           <div>
@@ -1087,9 +1156,10 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                             </label>
                             <input
                               id="cs-day"
-                              type="number"
-                              min={1}
-                              max={28}
+                              type="text"
+                              inputMode="numeric"
+                              aria-invalid={Boolean(paymentDayError)}
+                              aria-describedby={paymentDayError ? 'cs-day-error' : undefined}
                               value={editor.childSupportForm.paymentDayOfMonth}
                               onChange={(e) =>
                                 editor.setChildSupportForm((p) => ({
@@ -1097,8 +1167,17 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                   paymentDayOfMonth: e.target.value,
                                 }))
                               }
-                              className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
+                              className={inputClasses(Boolean(paymentDayError))}
                             />
+                            {paymentDayError && (
+                              <p
+                                id="cs-day-error"
+                                role="alert"
+                                className="mt-1 text-[11px] font-medium text-rose-700"
+                              >
+                                {paymentDayError}
+                              </p>
+                            )}
                           </div>
 
                           <div>
@@ -1118,7 +1197,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                   paymentMethod: e.target.value,
                                 }))
                               }
-                              className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
+                              className={inputClasses(false)}
                             />
                           </div>
                         </div>
@@ -1150,7 +1229,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                 additionalAgreements: e.target.value,
                               }))
                             }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white p-3 text-sm text-neutral-900 focus:border-brand-pine"
+                            className="w-full rounded-xl border border-brand-silver bg-brand-white p-3 text-sm text-neutral-900 focus:border-brand-pine focus:outline-none"
                           />
                         </div>
                       </div>
@@ -1159,7 +1238,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                 )}
 
                 {/* ========================================================== */}
-                {/* PLANTILLA 2: PERMISO DE VIAJE (PROGENITOR Y MENOR SEPARADOS) */}
+                {/* 2. PERMISO DE VIAJE (5 SECCIONES SEPARADAS)                */}
                 {/* ========================================================== */}
                 {editor.activeTemplateType === 'permiso-viaje' && (
                   <>
@@ -1170,7 +1249,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                             htmlFor="tr-authorizing"
                             className="mb-1 block text-xs font-semibold text-neutral-800"
                           >
-                            Progenitor que autoriza el viaje *
+                            Nombre completo del progenitor autorizante *
                           </label>
                           <input
                             id="tr-authorizing"
@@ -1182,7 +1261,28 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                 authorizingParentName: e.target.value,
                               }))
                             }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
+                            className={inputClasses(false)}
+                          />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="tr-authorizing-id"
+                            className="mb-1 block text-xs font-semibold text-neutral-800"
+                          >
+                            Documento de identidad del autorizante *
+                          </label>
+                          <input
+                            id="tr-authorizing-id"
+                            type="text"
+                            value={editor.travelAuthForm.authorizingParentId}
+                            onChange={(e) =>
+                              editor.setTravelAuthForm((p) => ({
+                                ...p,
+                                authorizingParentId: e.target.value,
+                              }))
+                            }
+                            className={inputClasses(false)}
                           />
                         </div>
                       </div>
@@ -1204,7 +1304,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                             onChange={(e) =>
                               editor.setTravelAuthForm((p) => ({ ...p, minorName: e.target.value }))
                             }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
+                            className={inputClasses(false)}
                           />
                         </div>
 
@@ -1225,20 +1325,20 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                 minorDocumentId: e.target.value,
                               }))
                             }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
+                            className={inputClasses(false)}
                           />
                         </div>
                       </div>
                     )}
 
                     {editor.currentStep === 3 && (
-                      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                      <div className="space-y-3.5">
                         <div>
                           <label
                             htmlFor="tr-companion"
                             className="mb-1 block text-xs font-semibold text-neutral-800"
                           >
-                            Acompañante responsable *
+                            Nombre completo del acompañante responsable *
                           </label>
                           <input
                             id="tr-companion"
@@ -1250,53 +1350,59 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                 travelingCompanionName: e.target.value,
                               }))
                             }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
+                            className={inputClasses(false)}
                           />
                         </div>
 
-                        <div>
-                          <label
-                            htmlFor="tr-relation"
-                            className="mb-1 block text-xs font-semibold text-neutral-800"
-                          >
-                            Vínculo con el menor *
-                          </label>
-                          <input
-                            id="tr-relation"
-                            type="text"
-                            value={editor.travelAuthForm.companionRelation}
-                            onChange={(e) =>
-                              editor.setTravelAuthForm((p) => ({
-                                ...p,
-                                companionRelation: e.target.value,
-                              }))
-                            }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
-                          />
-                        </div>
+                        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                          <div>
+                            <label
+                              htmlFor="tr-relation"
+                              className="mb-1 block text-xs font-semibold text-neutral-800"
+                            >
+                              Vínculo con el menor *
+                            </label>
+                            <input
+                              id="tr-relation"
+                              type="text"
+                              value={editor.travelAuthForm.companionRelation}
+                              onChange={(e) =>
+                                editor.setTravelAuthForm((p) => ({
+                                  ...p,
+                                  companionRelation: e.target.value,
+                                }))
+                              }
+                              className={inputClasses(false)}
+                            />
+                          </div>
 
-                        <div>
-                          <label
-                            htmlFor="tr-companion-doc"
-                            className="mb-1 block text-xs font-semibold text-neutral-800"
-                          >
-                            Documento del acompañante *
-                          </label>
-                          <input
-                            id="tr-companion-doc"
-                            type="text"
-                            value={editor.travelAuthForm.companionDocumentId}
-                            onChange={(e) =>
-                              editor.setTravelAuthForm((p) => ({
-                                ...p,
-                                companionDocumentId: e.target.value,
-                              }))
-                            }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
-                          />
+                          <div>
+                            <label
+                              htmlFor="tr-companion-doc"
+                              className="mb-1 block text-xs font-semibold text-neutral-800"
+                            >
+                              Documento / Pasaporte *
+                            </label>
+                            <input
+                              id="tr-companion-doc"
+                              type="text"
+                              value={editor.travelAuthForm.companionDocumentId}
+                              onChange={(e) =>
+                                editor.setTravelAuthForm((p) => ({
+                                  ...p,
+                                  companionDocumentId: e.target.value,
+                                }))
+                              }
+                              className={inputClasses(false)}
+                            />
+                          </div>
                         </div>
+                      </div>
+                    )}
 
-                        <div>
+                    {editor.currentStep === 4 && (
+                      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                        <div className="sm:col-span-2">
                           <label
                             htmlFor="tr-dest"
                             className="mb-1 block text-xs font-semibold text-neutral-800"
@@ -1313,7 +1419,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                 destinationCountryCity: e.target.value,
                               }))
                             }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
+                            className={inputClasses(false)}
                           />
                         </div>
 
@@ -1334,7 +1440,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                 departureDate: e.target.value,
                               }))
                             }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
+                            className={inputClasses(false)}
                           />
                         </div>
 
@@ -1348,6 +1454,8 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                           <input
                             id="tr-return"
                             type="date"
+                            aria-invalid={Boolean(travelDateError)}
+                            aria-describedby={travelDateError ? 'tr-return-error' : undefined}
                             value={editor.travelAuthForm.returnDate}
                             onChange={(e) =>
                               editor.setTravelAuthForm((p) => ({
@@ -1355,8 +1463,17 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                 returnDate: e.target.value,
                               }))
                             }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
+                            className={inputClasses(Boolean(travelDateError))}
                           />
+                          {travelDateError && (
+                            <p
+                              id="tr-return-error"
+                              role="alert"
+                              className="mt-1 text-[11px] font-medium text-rose-700"
+                            >
+                              {travelDateError}
+                            </p>
+                          )}
                         </div>
 
                         <div>
@@ -1376,7 +1493,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                 airlineOrTransport: e.target.value,
                               }))
                             }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
+                            className={inputClasses(false)}
                           />
                         </div>
 
@@ -1390,6 +1507,9 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                           <input
                             id="tr-phone"
                             type="text"
+                            inputMode="tel"
+                            aria-invalid={Boolean(emergencyPhoneError)}
+                            aria-describedby={emergencyPhoneError ? 'tr-phone-error' : undefined}
                             value={editor.travelAuthForm.emergencyPhone}
                             onChange={(e) =>
                               editor.setTravelAuthForm((p) => ({
@@ -1397,8 +1517,17 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                 emergencyPhone: e.target.value,
                               }))
                             }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
+                            className={inputClasses(Boolean(emergencyPhoneError))}
                           />
+                          {emergencyPhoneError && (
+                            <p
+                              id="tr-phone-error"
+                              role="alert"
+                              className="mt-1 text-[11px] font-medium text-rose-700"
+                            >
+                              {emergencyPhoneError}
+                            </p>
+                          )}
                         </div>
 
                         <div className="sm:col-span-2">
@@ -1418,13 +1547,13 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                 lodgingAddress: e.target.value,
                               }))
                             }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
+                            className={inputClasses(false)}
                           />
                         </div>
                       </div>
                     )}
 
-                    {editor.currentStep === 4 && (
+                    {editor.currentStep === 5 && (
                       <div className="space-y-4">
                         <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-brand-silver bg-brand-soft px-3.5 py-3 text-xs font-semibold text-neutral-800">
                           <input
@@ -1448,6 +1577,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                               className="text-xs font-semibold text-neutral-800"
                             >
                               Indicaciones médicas y comunicación
+                              {editor.travelAuthForm.includeMedicalAuth ? ' *' : ''}
                             </label>
                             <button
                               type="button"
@@ -1468,7 +1598,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                 medicalNotes: e.target.value,
                               }))
                             }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white p-3 text-sm text-neutral-900 focus:border-brand-pine"
+                            className="w-full rounded-xl border border-brand-silver bg-brand-white p-3 text-sm text-neutral-900 focus:border-brand-pine focus:outline-none"
                           />
                         </div>
                       </div>
@@ -1477,18 +1607,18 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                 )}
 
                 {/* ========================================================== */}
-                {/* PLANTILLA 3: DISTRIBUCIÓN DE BIENES (3 PASOS)              */}
+                {/* 3. DISTRIBUCIÓN DE BIENES (5 SECCIONES SEPARADAS)          */}
                 {/* ========================================================== */}
                 {editor.activeTemplateType === 'distribucion-bienes' && (
                   <>
                     {editor.currentStep === 1 && (
-                      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                        <div className="sm:col-span-2">
+                      <div className="space-y-3.5">
+                        <div>
                           <label
                             htmlFor="ad-party-a"
                             className="mb-1 block text-xs font-semibold text-neutral-800"
                           >
-                            Nombre completo — Parte A *
+                            Nombre completo — Primera parte (Parte A) *
                           </label>
                           <input
                             id="ad-party-a"
@@ -1500,16 +1630,41 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                 partyAName: e.target.value,
                               }))
                             }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
+                            className={inputClasses(false)}
                           />
                         </div>
 
-                        <div className="sm:col-span-2">
+                        <div>
+                          <label
+                            htmlFor="ad-party-a-id"
+                            className="mb-1 block text-xs font-semibold text-neutral-800"
+                          >
+                            Documento de identidad — Parte A *
+                          </label>
+                          <input
+                            id="ad-party-a-id"
+                            type="text"
+                            value={editor.assetDistributionForm.partyAId}
+                            onChange={(e) =>
+                              editor.setAssetDistributionForm((p) => ({
+                                ...p,
+                                partyAId: e.target.value,
+                              }))
+                            }
+                            className={inputClasses(false)}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {editor.currentStep === 2 && (
+                      <div className="space-y-3.5">
+                        <div>
                           <label
                             htmlFor="ad-party-b"
                             className="mb-1 block text-xs font-semibold text-neutral-800"
                           >
-                            Nombre completo — Parte B *
+                            Nombre completo — Segunda parte (Parte B) *
                           </label>
                           <input
                             id="ad-party-b"
@@ -1521,10 +1676,35 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                 partyBName: e.target.value,
                               }))
                             }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
+                            className={inputClasses(false)}
                           />
                         </div>
 
+                        <div>
+                          <label
+                            htmlFor="ad-party-b-id"
+                            className="mb-1 block text-xs font-semibold text-neutral-800"
+                          >
+                            Documento de identidad — Parte B *
+                          </label>
+                          <input
+                            id="ad-party-b-id"
+                            type="text"
+                            value={editor.assetDistributionForm.partyBId}
+                            onChange={(e) =>
+                              editor.setAssetDistributionForm((p) => ({
+                                ...p,
+                                partyBId: e.target.value,
+                              }))
+                            }
+                            className={inputClasses(false)}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {editor.currentStep === 3 && (
+                      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                         <div>
                           <label
                             htmlFor="ad-jurisdiction"
@@ -1542,7 +1722,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                 jurisdiction: e.target.value,
                               }))
                             }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
+                            className={inputClasses(false)}
                           />
                         </div>
 
@@ -1563,7 +1743,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                 effectiveDate: e.target.value,
                               }))
                             }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
+                            className={inputClasses(false)}
                           />
                         </div>
 
@@ -1583,7 +1763,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                 currency: e.target.value,
                               }))
                             }
-                            className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
+                            className={inputClasses(false)}
                           >
                             {CURRENCY_OPTIONS.map((opt) => (
                               <option key={opt.value} value={opt.value}>
@@ -1595,7 +1775,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                       </div>
                     )}
 
-                    {editor.currentStep === 2 && (
+                    {editor.currentStep === 4 && (
                       <div className="space-y-4">
                         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                           <div>
@@ -1707,9 +1887,10 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                             </label>
                             <input
                               id="ad-share-a"
-                              type="number"
-                              min={0}
-                              max={100}
+                              type="text"
+                              inputMode="decimal"
+                              aria-invalid={Boolean(partyAShareError)}
+                              aria-describedby={partyAShareError ? 'ad-share-a-error' : undefined}
                               value={editor.assetDistributionForm.partyASharePercent}
                               onChange={(e) =>
                                 editor.setAssetDistributionForm((p) => ({
@@ -1717,8 +1898,17 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                   partyASharePercent: e.target.value,
                                 }))
                               }
-                              className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
+                              className={inputClasses(Boolean(partyAShareError))}
                             />
+                            {partyAShareError && (
+                              <p
+                                id="ad-share-a-error"
+                                role="alert"
+                                className="mt-1 text-[11px] font-medium text-rose-700"
+                              >
+                                {partyAShareError}
+                              </p>
+                            )}
                           </div>
 
                           <div className="sm:col-span-2">
@@ -1738,7 +1928,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                                   otherAssetsDescription: e.target.value,
                                 }))
                               }
-                              className="w-full rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-sm text-neutral-900 focus:border-brand-pine"
+                              className={inputClasses(false)}
                             />
                           </div>
                         </div>
@@ -1786,7 +1976,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                       </div>
                     )}
 
-                    {editor.currentStep === 3 && (
+                    {editor.currentStep === 5 && (
                       <div>
                         <div className="mb-1.5 flex items-center justify-between gap-2">
                           <label
@@ -1814,20 +2004,20 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                               adjudicationDescription: e.target.value,
                             }))
                           }
-                          className="w-full rounded-xl border border-brand-silver bg-brand-white p-3 text-sm text-neutral-900 focus:border-brand-pine"
+                          className="w-full rounded-xl border border-brand-silver bg-brand-white p-3 text-sm text-neutral-900 focus:border-brand-pine focus:outline-none"
                         />
                       </div>
                     )}
                   </>
                 )}
 
-                {/* Controles de navegación del cuestionario paso a paso */}
+                {/* Navegación con bloqueo automático cuando faltan campos o hay errores */}
                 <div className="flex items-center justify-between gap-3 border-t border-brand-silver pt-4">
                   <button
                     type="button"
                     disabled={editor.currentStep === 1}
                     onClick={editor.goToPrevStep}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-brand-silver bg-brand-soft px-4 py-2 text-xs font-semibold text-neutral-800 transition hover:border-brand-pine hover:text-brand-pine disabled:opacity-40"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-brand-silver bg-brand-soft px-4 py-2 text-xs font-semibold text-neutral-800 transition hover:border-brand-pine hover:text-brand-pine disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                     Anterior
@@ -1836,8 +2026,9 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                   {editor.currentStep < editor.totalSteps ? (
                     <button
                       type="button"
+                      disabled={!editor.isCurrentStepValid}
                       onClick={editor.goToNextStep}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-brand-pine px-5 py-2 text-xs font-semibold text-brand-white transition hover:bg-brand-pine-dark"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-brand-pine px-5 py-2 text-xs font-semibold text-brand-white transition hover:bg-brand-pine-dark disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       Continuar
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1845,8 +2036,9 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                   ) : (
                     <button
                       type="button"
+                      disabled={!editor.isCurrentStepValid}
                       onClick={editor.completeQuestionnaire}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-brand-pine px-5 py-2 text-xs font-semibold text-brand-white shadow-sm transition hover:bg-brand-pine-dark"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-brand-pine px-5 py-2 text-xs font-semibold text-brand-white shadow-sm transition hover:bg-brand-pine-dark disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                       Finalizar documento
@@ -1857,7 +2049,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
             )}
           </section>
 
-          {/* DIVISOR REDIMENSIONABLE (RESIZABLE) EN ESCRITORIO */}
+          {/* DIVISOR REDIMENSIONABLE EN ESCRITORIO */}
           {editor.showPreview && (
             <div
               role="separator"
@@ -1892,7 +2084,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
             </div>
           )}
 
-          {/* PANEL DERECHO: VISTA PREVIA EN VIVO O EDITOR AVANZADO (REDIMENSIONABLE) */}
+          {/* PANEL DERECHO: VISTA PREVIA EN VIVO O EDITOR AVANZADO */}
           {editor.showPreview && (
             <section
               aria-label="Vista previa del documento en vivo"
@@ -2013,7 +2205,6 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
         </div>
       </div>
 
-      {/* Modal: Ayúdame a responder */}
       <AiFieldHelperModal
         isOpen={assistant.isHelperOpen}
         isThinking={assistant.isHelperThinking}
@@ -2024,7 +2215,6 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
         onConfirmClause={handleApplyHelperClause}
       />
 
-      {/* Modal: Firma Electrónica Integrada */}
       <SignatureModal
         isOpen={signature.isSignatureModalOpen}
         documentTitle={editor.activeTemplate.title}
@@ -2041,7 +2231,6 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
         onConfirm={handleConfirmSignature}
       />
 
-      {/* Modal: Guardar en Bóveda */}
       <SaveToVaultModal
         isOpen={isSaveModalOpen}
         vaults={vaultController.vaults}
@@ -2054,7 +2243,6 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
         onCreateAndSave={handleCreateVaultAndSave}
       />
 
-      {/* Modal: Enviar por correo */}
       <SendEmailModal
         context={emailContext}
         senderName={activeActor.name}

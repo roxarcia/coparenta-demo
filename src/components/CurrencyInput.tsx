@@ -1,42 +1,32 @@
 /**
  * CoParenta by CobraTEK — Componente: CurrencyInput
- * Campo numérico tipo moneda con decimales (2 decimales al perder foco, separador de miles)
- * sin asumir dólares ni ninguna divisa fija.
+ * Campo tipo moneda con 2 decimales y separadores de miles (sin asumir dólares).
+ * Si el usuario ingresa letras, símbolos o negativos, muestra borde rojo y explicación
+ * clara debajo del campo sin ocultar silenciosamente el error.
  */
 
 import React, { useEffect, useState } from 'react';
+import { normalizeCurrencyNumber, validateCurrencyValue } from '../utils/fieldValidation';
 
 interface CurrencyInputProps {
   id: string;
   value: string;
   currency?: string;
-  onChange: (rawNumericString: string) => void;
+  onChange: (value: string) => void;
   required?: boolean;
   ariaLabel?: string;
 }
 
 function formatWithDecimals(raw: string): string {
-  const cleaned = raw.replace(/,/g, '').trim();
-  if (!cleaned) return '';
-  const num = Number(cleaned);
-  if (Number.isNaN(num)) return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (validateCurrencyValue(trimmed)) return raw;
+  const num = Number(normalizeCurrencyNumber(trimmed));
+  if (Number.isNaN(num)) return raw;
   return num.toLocaleString('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
-}
-
-function sanitizeInput(input: string): string {
-  // Elimina comas de miles (ej. 100,000.00 -> 100000.00), permite decimal con punto o coma y máx. 2 decimales
-  const withoutThousands = input.replace(/,(?=\d{3}(?:[.,]|$))/g, '');
-  const normalized = withoutThousands.replace(/,/g, '.').replace(/[^\d.]/g, '');
-  const parts = normalized.split('.');
-  if (parts.length === 1) {
-    return parts[0];
-  }
-  const intPart = parts[0];
-  const decPart = parts.slice(1).join('').slice(0, 2);
-  return `${intPart}.${decPart}`;
 }
 
 export const CurrencyInput: React.FC<CurrencyInputProps> = ({
@@ -50,6 +40,8 @@ export const CurrencyInput: React.FC<CurrencyInputProps> = ({
   const [isFocused, setIsFocused] = useState(false);
   const [displayValue, setDisplayValue] = useState(() => formatWithDecimals(value));
 
+  const error = validateCurrencyValue(value);
+
   useEffect(() => {
     if (!isFocused) {
       setDisplayValue(formatWithDecimals(value));
@@ -61,52 +53,75 @@ export const CurrencyInput: React.FC<CurrencyInputProps> = ({
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const sanitized = sanitizeInput(e.target.value);
-    setDisplayValue(sanitized);
-    onChange(sanitized);
+    const raw = e.target.value;
+    setDisplayValue(raw);
+    const err = validateCurrencyValue(raw);
+    if (!err && raw.trim()) {
+      onChange(normalizeCurrencyNumber(raw));
+    } else {
+      onChange(raw);
+    }
   };
 
   const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
     setIsFocused(false);
-    const cleaned = sanitizeInput(e.currentTarget.value).trim();
-    if (!cleaned) {
+    const raw = e.currentTarget.value.trim();
+    if (!raw) {
       setDisplayValue('');
       onChange('');
       return;
     }
-    const num = Number(cleaned);
-    if (Number.isNaN(num) || num < 0) {
-      setDisplayValue('');
-      onChange('');
+    const err = validateCurrencyValue(raw);
+    if (err) {
+      setDisplayValue(raw);
+      onChange(raw);
       return;
     }
+    const num = Number(normalizeCurrencyNumber(raw));
     const fixed = num.toFixed(2);
     onChange(fixed);
     setDisplayValue(formatWithDecimals(fixed));
   };
 
+  const errorId = `${id}-error`;
+
   return (
-    <div className="relative flex items-center">
-      {currency && (
-        <span className="pointer-events-none absolute left-3 select-none text-xs font-bold text-brand-pine">
-          {currency}
-        </span>
+    <div>
+      <div className="relative flex items-center">
+        {currency && (
+          <span
+            className={`pointer-events-none absolute left-3 select-none text-xs font-bold ${
+              error ? 'text-rose-700' : 'text-brand-pine'
+            }`}
+          >
+            {currency}
+          </span>
+        )}
+        <input
+          id={id}
+          type="text"
+          inputMode="decimal"
+          required={required}
+          aria-label={ariaLabel}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? errorId : undefined}
+          value={displayValue}
+          onFocus={handleFocus}
+          onChange={handleChange}
+          onBlur={handleBlur}
+          placeholder="0.00"
+          className={`w-full rounded-xl border bg-brand-white py-2 text-right font-mono text-sm tabular-nums text-neutral-900 placeholder:text-brand-steel/50 focus:outline-none ${
+            error
+              ? 'border-rose-500 ring-1 ring-rose-200 focus:border-rose-600'
+              : 'border-brand-silver focus:border-brand-pine'
+          } ${currency ? 'pl-14 pr-3.5' : 'px-3.5'}`}
+        />
+      </div>
+      {error && (
+        <p id={errorId} role="alert" className="mt-1 text-[11px] font-medium text-rose-700">
+          {error}
+        </p>
       )}
-      <input
-        id={id}
-        type="text"
-        inputMode="decimal"
-        required={required}
-        aria-label={ariaLabel}
-        value={displayValue}
-        onFocus={handleFocus}
-        onChange={handleChange}
-        onBlur={handleBlur}
-        placeholder="0.00"
-        className={`w-full rounded-xl border border-brand-silver bg-brand-white py-2 text-right font-mono text-sm tabular-nums text-neutral-900 placeholder:text-brand-steel/50 focus:border-brand-pine ${
-          currency ? 'pl-14 pr-3.5' : 'px-3.5'
-        }`}
-      />
     </div>
   );
 };

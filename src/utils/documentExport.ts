@@ -240,7 +240,7 @@ export function generateChildSupportDocumentHtml(
         </p>
       </div>
 
-      <p><strong>COMPARECEN:</strong> Por una parte, <strong>${fieldOrBlank(form.custodialParentName)}</strong>, en calidad de Progenitor Custodio; y por otra parte, <strong>${fieldOrBlank(form.obligatedParentName)}</strong>, en calidad de Progenitor Obligado, ambos actuando en interés superior del menor <strong>${fieldOrBlank(form.minorName)}</strong>, de ${fieldOrBlank(form.minorAge)} años de edad.</p>
+      <p><strong>COMPARECEN:</strong> Por una parte, <strong>${fieldOrBlank(form.custodialParentName)}</strong> (Doc. ID N.º <strong>${fieldOrBlank(form.custodialParentId)}</strong>), en calidad de Progenitor Custodio; y por otra parte, <strong>${fieldOrBlank(form.obligatedParentName)}</strong> (Doc. ID N.º <strong>${fieldOrBlank(form.obligatedParentId)}</strong>), en calidad de Progenitor Obligado, ambos actuando en interés superior del menor <strong>${fieldOrBlank(form.minorName)}</strong>, de ${fieldOrBlank(form.minorAge)} años de edad${form.minorDocumentId?.trim() ? ` (Doc. / Registro N.º <strong>${escapeHtml(form.minorDocumentId.trim())}</strong>)` : ''}.</p>
 
       <h2 style="font-size: 13px; color: #1F7547; margin-top: 18px;">CLÁUSULA PRIMERA — INGRESOS Y CAPACIDAD CONTRIBUTIVA</h2>
       <p>Con base en la información económica declarada, se establece un ingreso familiar combinado de <strong>${
@@ -306,7 +306,7 @@ export function generateTravelAuthDocumentHtml(form: TravelAuthFormData): string
         </p>
       </div>
 
-      <p>Yo, <strong>${fieldOrBlank(form.authorizingParentName)}</strong>, en ejercicio pleno de la patria potestad, <strong>AUTORIZO EXPRESAMENTE</strong> el viaje temporal del menor <strong>${fieldOrBlank(form.minorName)}</strong> (Pasaporte / ID N.º <strong>${fieldOrBlank(form.minorDocumentId)}</strong>), bajo el cuidado y responsabilidad de <strong>${fieldOrBlank(form.travelingCompanionName)}</strong> (vínculo: ${fieldOrBlank(form.companionRelation)}, documento N.º <strong>${fieldOrBlank(form.companionDocumentId)}</strong>).</p>
+      <p>Yo, <strong>${fieldOrBlank(form.authorizingParentName)}</strong> (Doc. ID N.º <strong>${fieldOrBlank(form.authorizingParentId)}</strong>), en ejercicio pleno de la patria potestad, <strong>AUTORIZO EXPRESAMENTE</strong> el viaje temporal del menor <strong>${fieldOrBlank(form.minorName)}</strong> (Pasaporte / ID N.º <strong>${fieldOrBlank(form.minorDocumentId)}</strong>), bajo el cuidado y responsabilidad de <strong>${fieldOrBlank(form.travelingCompanionName)}</strong> (vínculo: ${fieldOrBlank(form.companionRelation)}, documento N.º <strong>${fieldOrBlank(form.companionDocumentId)}</strong>).</p>
 
       <h2 style="font-size: 13px; color: #1F7547; margin-top: 18px;">CLÁUSULA PRIMERA — ITINERARIO AUTORIZADO</h2>
       <ul>
@@ -355,7 +355,7 @@ export function generateAssetDistributionDocumentHtml(
         </p>
       </div>
 
-      <p><strong>OTORGANTES:</strong> Comparecen voluntariamente <strong>${fieldOrBlank(form.partyAName)}</strong> (Parte A) y <strong>${fieldOrBlank(form.partyBName)}</strong> (Parte B) con el propósito de inventariar, liquidar y adjudicar de forma clara y definitiva los activos y pasivos del patrimonio común.</p>
+      <p><strong>OTORGANTES:</strong> Comparecen voluntariamente <strong>${fieldOrBlank(form.partyAName)}</strong> (Doc. ID N.º <strong>${fieldOrBlank(form.partyAId)}</strong>, Parte A) y <strong>${fieldOrBlank(form.partyBName)}</strong> (Doc. ID N.º <strong>${fieldOrBlank(form.partyBId)}</strong>, Parte B) con el propósito de inventariar, liquidar y adjudicar de forma clara y definitiva los activos y pasivos del patrimonio común.</p>
 
       <h2 style="font-size: 13px; color: #1F7547; margin-top: 18px;">CLÁUSULA PRIMERA — INVENTARIO DE ACTIVOS COMUNES</h2>
       <ul>

@@ -136,11 +136,14 @@ export interface ProofAttachment {
 export interface ChildSupportFormData {
   currency: string;
   custodialParentName: string;
+  custodialParentId: string;
   custodialParentIncome: string;
   obligatedParentName: string;
+  obligatedParentId: string;
   obligatedParentIncome: string;
   minorName: string;
   minorAge: string;
+  minorDocumentId: string;
   schoolExpense: string;
   healthInsuranceExpense: string;
   jurisdiction: string;
@@ -166,6 +169,7 @@ export interface TravelAuthFormData {
   minorName: string;
   minorDocumentId: string;
   authorizingParentName: string;
+  authorizingParentId: string;
   travelingCompanionName: string;
   companionRelation: string;
   companionDocumentId: string;
@@ -182,7 +186,9 @@ export interface TravelAuthFormData {
 export interface AssetDistributionFormData {
   currency: string;
   partyAName: string;
+  partyAId: string;
   partyBName: string;
+  partyBId: string;
   jurisdiction: string;
   effectiveDate: string;
   realEstateValue: string;
