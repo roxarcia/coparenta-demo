@@ -19,7 +19,7 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
-import { CoParentaLogoSvg } from '../components/Navbar';
+import { CoParentaBrandMark } from '../components/Navbar';
 import { usePublicSharedVerification } from '../controllers/useShareLinks';
 import { DocumentItem } from '../models/types';
 import { exportHtmlToPdf } from '../utils/documentExport';
@@ -58,7 +58,7 @@ export const PublicSharedView: React.FC = () => {
       <header className="border-b border-brand-silver bg-brand-white">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-4 sm:px-6">
           <div className="flex items-center gap-3">
-            <CoParentaLogoSvg className="h-9 w-9" />
+            <CoParentaBrandMark className="h-9 w-9" />
             <div>
               <span className="font-title text-base font-bold text-brand-pine">CoParenta</span>
               <p className="text-[11px] text-brand-steel">
@@ -69,9 +69,7 @@ export const PublicSharedView: React.FC = () => {
 
           <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-emerald/50 bg-brand-emerald/10 px-3 py-1 text-xs font-medium text-brand-pine">
             <Radio className="h-3.5 w-3.5 animate-pulse" aria-hidden="true" />
-            {verification.source === 'supabase'
-              ? 'Supabase Realtime Activo'
-              : 'Sincronización en vivo'}
+            Verificación en vivo
           </span>
         </div>
       </header>

@@ -21,21 +21,25 @@ import {
   ArrowLeft,
   Bold,
   CheckCircle2,
+  ChevronsLeft,
+  ChevronsRight,
   Download,
   Edit3,
   Eye,
-  EyeOff,
   FileText,
   FolderLock,
   Italic,
   List,
+  Mail,
   PenTool,
   ShieldCheck,
   Sparkles,
   Underline,
 } from 'lucide-react';
 import { AiFieldHelperModal } from '../components/AiFieldHelperModal';
+import { ConfirmLeaveModal } from '../components/ConfirmLeaveModal';
 import { SaveToVaultModal } from '../components/SaveToVaultModal';
+import { EmailDraftContext, SendEmailModal } from '../components/SendEmailModal';
 import { SignatureModal } from '../components/SignatureModal';
 import { useDocumentEditor } from '../controllers/useDocumentEditor';
 import { useLegalAssistant } from '../controllers/useLegalAssistant';
@@ -46,6 +50,7 @@ import { ActorProfile, LegalTemplateType } from '../models/types';
 interface DocumentBuilderViewProps {
   activeActor: ActorProfile;
   vaultController: ReturnType<typeof useVaultStorage>;
+  onDirtyChange?: (isDirty: boolean) => void;
 }
 
 function parseTemplateType(raw?: string): LegalTemplateType {
@@ -57,6 +62,7 @@ function parseTemplateType(raw?: string): LegalTemplateType {
 export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
   activeActor,
   vaultController,
+  onDirtyChange,
 }) => {
   const { tipo } = useParams<{ tipo: string }>();
   const [searchParams] = useSearchParams();
@@ -86,6 +92,91 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
     fileName: string;
     requestId: string;
   } | null>(null);
+  const [formValidationError, setFormValidationError] = useState<string | null>(null);
+  const [pendingLocalPath, setPendingLocalPath] = useState<string | null>(null);
+  const [savedSnapshot, setSavedSnapshot] = useState<string>('');
+  const [emailContext, setEmailContext] = useState<EmailDraftContext | null>(null);
+
+  // Detectar si el usuario ha escrito avances sin guardar
+  const currentSnapshot = useMemo(
+    () =>
+      JSON.stringify({
+        type: editor.activeTemplateType,
+        data: editor.activeFormData,
+        signed: Boolean(editor.currentSignature),
+      }),
+    [editor.activeTemplateType, editor.activeFormData, editor.currentSignature]
+  );
+
+  const hasAnyFilledField = useMemo(() => {
+    return Object.entries(editor.activeFormData).some(([key, val]) => {
+      if (key === 'includeMedicalAuth') return false;
+      return typeof val === 'string' && val.trim().length > 0;
+    });
+  }, [editor.activeFormData]);
+
+  const isDirty = hasAnyFilledField && currentSnapshot !== savedSnapshot;
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+
+  useEffect(() => {
+    return () => onDirtyChange?.(false);
+  }, [onDirtyChange]);
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isDirty]);
+
+  // Validaciones de coherencia en vivo
+  const inlineValidationWarning = useMemo(() => {
+    if (editor.activeTemplateType === 'permiso-viaje') {
+      const { departureDate, returnDate } = editor.travelAuthForm;
+      if (departureDate && returnDate && returnDate < departureDate) {
+        return 'La fecha de regreso no puede ser anterior a la fecha de salida.';
+      }
+    }
+    if (editor.activeTemplateType === 'distribucion-bienes') {
+      const pct = editor.assetDistributionForm.partyASharePercent.trim();
+      if (pct !== '') {
+        const n = Number(pct);
+        if (Number.isNaN(n) || n < 0 || n > 100) {
+          return 'El porcentaje de la Parte A debe estar entre 0% y 100%.';
+        }
+      }
+    }
+    return null;
+  }, [editor.activeTemplateType, editor.travelAuthForm, editor.assetDistributionForm]);
+
+  const validateBeforeAction = (): boolean => {
+    if (inlineValidationWarning) {
+      setFormValidationError(inlineValidationWarning);
+      return false;
+    }
+    if (!hasAnyFilledField) {
+      setFormValidationError(
+        'Completa al menos un campo del cuestionario antes de formalizar o guardar el documento.'
+      );
+      return false;
+    }
+    setFormValidationError(null);
+    return true;
+  };
+
+  const requestLocalNavigation = (targetPath: string) => {
+    if (isDirty) {
+      setPendingLocalPath(targetPath);
+    } else {
+      navigate(targetPath);
+    }
+  };
 
   useEffect(() => {
     if (editor.isAdvancedEditorOpen && richEditorRef.current) {
@@ -96,6 +187,8 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
 
   useEffect(() => {
     setSaveReceipt(null);
+    setFormValidationError(null);
+    setSavedSnapshot('');
   }, [templateType, editDocId]);
 
   const handleFormatCommand = (command: string) => {
@@ -143,6 +236,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
 
       if (res.ok && res.data) {
         editor.setEditingDocumentId(res.data.id);
+        setSavedSnapshot(currentSnapshot);
         setSaveReceipt({
           vault: params.vault,
           folder: params.folder,
@@ -188,6 +282,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
 
       if (saveRes.ok && saveRes.data) {
         editor.setEditingDocumentId(saveRes.data.id);
+        setSavedSnapshot(currentSnapshot);
         setSaveReceipt({
           vault: vaultRes.data.name,
           folder: params.newFolderName,
@@ -229,16 +324,17 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
       className="mx-auto max-w-7xl px-4 py-6 sm:px-6"
       aria-label="Constructor de documentos legales"
     >
-      {/* Cabecera de navegación, selector de plantilla y Toggle de vista previa */}
+      {/* Cabecera de navegación, selector de plantilla y Toggle con pequeñas flechas */}
       <section className="mb-6 flex flex-col justify-between gap-4 border-b border-brand-silver pb-5 lg:flex-row lg:items-center">
         <div>
-          <Link
-            to="/"
+          <button
+            type="button"
+            onClick={() => requestLocalNavigation('/')}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-steel hover:text-brand-pine"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             Volver al Inicio
-          </Link>
+          </button>
           <h1 className="mt-1.5 font-title text-2xl font-bold text-brand-pine">
             {editor.activeTemplate.title}
           </h1>
@@ -247,7 +343,7 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           {/* Selector rápido entre los 3 documentos */}
           <div className="flex flex-wrap gap-1 rounded-xl border border-brand-silver bg-neutral-50 p-1">
             {editor.templates.map((tpl) => {
@@ -256,7 +352,9 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                 <button
                   key={tpl.id}
                   type="button"
-                  onClick={() => navigate(`/crear-documento/${tpl.type}`)}
+                  onClick={() => {
+                    if (!isActive) requestLocalNavigation(`/crear-documento/${tpl.type}`);
+                  }}
                   className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                     isActive
                       ? 'bg-brand-pine text-brand-white'
@@ -269,38 +367,43 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
             })}
           </div>
 
-          {/* INTERRUPTOR TOGGLE DE VISTA PREVIA LATERAL */}
+          {/* TOGGLE COMPACTO CON PEQUEÑAS FLECHAS */}
           <button
             type="button"
             role="switch"
             aria-checked={editor.showPreview}
+            aria-label={
+              editor.showPreview
+                ? 'Ocultar vista previa del documento'
+                : 'Mostrar vista previa del documento'
+            }
+            title={
+              editor.showPreview
+                ? 'Ocultar vista previa'
+                : 'Mostrar vista previa'
+            }
             onClick={editor.togglePreview}
-            className="inline-flex items-center gap-2.5 rounded-xl border border-brand-silver bg-brand-white px-3.5 py-2 text-xs font-semibold text-neutral-800 transition hover:border-brand-emerald"
+            className="inline-flex items-center gap-1 rounded-xl border border-brand-silver bg-brand-white px-2.5 py-2 text-xs font-semibold text-brand-pine transition hover:border-brand-emerald hover:bg-brand-mint/15"
           >
             {editor.showPreview ? (
-              <EyeOff className="h-4 w-4 text-brand-pine" aria-hidden="true" />
+              <ChevronsRight className="h-4 w-4" aria-hidden="true" />
             ) : (
-              <Eye className="h-4 w-4 text-brand-emerald" aria-hidden="true" />
+              <ChevronsLeft className="h-4 w-4" aria-hidden="true" />
             )}
-            <span>
-              {editor.showPreview
-                ? 'Ocultar vista previa'
-                : 'Mostrar vista previa del documento'}
-            </span>
-            <span
-              className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
-                editor.showPreview ? 'bg-brand-pine' : 'bg-brand-silver'
-              }`}
-            >
-              <span
-                className={`inline-block h-3.5 w-3.5 transform rounded-full bg-brand-white transition-transform ${
-                  editor.showPreview ? 'translate-x-4' : 'translate-x-1'
-                }`}
-              />
-            </span>
+            <span className="hidden sm:inline">Vista previa</span>
           </button>
         </div>
       </section>
+
+      {(formValidationError || inlineValidationWarning) && (
+        <div
+          role="alert"
+          className="mb-5 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{formValidationError || inlineValidationWarning}</span>
+        </div>
+      )}
 
       {!activeActor.canEditDocuments && (
         <div
@@ -398,8 +501,36 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={() => {
+              if (!validateBeforeAction()) return;
+              setEmailContext({
+                defaultSubject: `CoParenta: ${editor.activeTemplate.title}`,
+                defaultBody: [
+                  `Hola,`,
+                  ``,
+                  `Te comparto el avance del documento "${editor.activeTemplate.title}" (${editor.suggestedFileName}) preparado en CoParenta.`,
+                  editor.currentSignature
+                    ? `Estado: Firmado electrónicamente por ${editor.currentSignature.signerName} (SHA-256: ${editor.currentSignature.hashSha256}).`
+                    : `Estado: Borrador en revisión.`,
+                  ``,
+                  `Enviado por ${activeActor.name}.`,
+                ].join('\n'),
+                resourceLabel: editor.suggestedFileName,
+              });
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-brand-silver bg-brand-white px-3 py-2 text-xs font-semibold text-neutral-800 hover:border-brand-emerald hover:text-brand-pine"
+          >
+            <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+            Enviar correo
+          </button>
+
+          <button
+            type="button"
             disabled={!activeActor.canSignDocuments}
-            onClick={() => signature.openSignatureModal(activeActor.name)}
+            onClick={() => {
+              if (!validateBeforeAction()) return;
+              signature.openSignatureModal(activeActor.name);
+            }}
             className="inline-flex items-center gap-1.5 rounded-xl border border-brand-pine bg-brand-white px-3.5 py-2 text-xs font-semibold text-brand-pine transition hover:bg-brand-mint/20 disabled:opacity-50"
           >
             <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
@@ -409,7 +540,10 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
           <button
             type="button"
             disabled={!activeActor.canManageVault}
-            onClick={() => setIsSaveModalOpen(true)}
+            onClick={() => {
+              if (!validateBeforeAction()) return;
+              setIsSaveModalOpen(true);
+            }}
             className="inline-flex items-center gap-1.5 rounded-xl bg-brand-pine px-4 py-2 text-xs font-semibold text-brand-white transition hover:bg-brand-emerald disabled:opacity-50"
           >
             <FolderLock className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1374,6 +1508,28 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
         onClose={() => setIsSaveModalOpen(false)}
         onSaveExisting={handleSaveToExistingVault}
         onCreateAndSave={handleCreateVaultAndSave}
+      />
+
+      {/* Modal de confirmación al salir con cambios sin guardar */}
+      <ConfirmLeaveModal
+        isOpen={Boolean(pendingLocalPath)}
+        onCancel={() => setPendingLocalPath(null)}
+        onConfirmLeave={() => {
+          const target = pendingLocalPath;
+          setPendingLocalPath(null);
+          onDirtyChange?.(false);
+          if (target) navigate(target);
+        }}
+      />
+
+      {/* Modal de envío por correo electrónico */}
+      <SendEmailModal
+        context={emailContext}
+        senderName={activeActor.name}
+        onClose={() => setEmailContext(null)}
+        onEmailSent={(info) =>
+          vaultController.appendLog('EMAIL_SENT', `${info.to} (${info.resourceLabel})`, 'OK')
+        }
       />
     </main>
   );

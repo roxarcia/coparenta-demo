@@ -1,11 +1,9 @@
 /**
  * CoParenta by CobraTEK — Vista: HomeView (Ruta `/`)
- * Pantalla principal modular con Hero centrado, barra rápida de 4 accesos,
- * 3 tarjetas principales (Card 1 con menú desplegable en hover/clic) y
- * sección dinámica "Mis Documentos" que inicia en estado vacío (0 documentos).
- *
- * [ESTILO PERSONALIZABLE]: Paleta oficial CobraTEK (#4F9975, #6CB892, #8ACDAB,
- * #969696, #DCDCDC, #FEFFFE). Cero emojis Unicode.
+ * Pantalla de inicio minimalista y despejada:
+ *  - Hero centrado con logo oficial, título CoParenta, eslogan y saludo dinámico
+ *  - 3 tarjetas principales sin botones redundantes
+ *  - Apartado dinámico "Mis Documentos" (inicia vacío en 0 documentos)
  */
 
 import React, { useState } from 'react';
@@ -18,14 +16,16 @@ import {
   FileSearch,
   FileText,
   FolderLock,
+  Mail,
   MessageSquareText,
   PenTool,
   Plane,
   Scale,
   Share2,
-  ShieldCheck,
   Users,
 } from 'lucide-react';
+import { CoParentaBrandMark } from '../components/Navbar';
+import { EmailDraftContext, SendEmailModal } from '../components/SendEmailModal';
 import { ShareDocumentModal, ShareTarget } from '../components/ShareDocumentModal';
 import { SignatureModal } from '../components/SignatureModal';
 import { useShareLinks } from '../controllers/useShareLinks';
@@ -41,7 +41,7 @@ interface HomeViewProps {
 const CREATE_DOC_OPTIONS = [
   {
     title: 'Manutención Infantil',
-    subtitle: 'Cálculo proporcional de ingresos, escolaridad y seguro médico',
+    subtitle: 'Aportes proporcionales, escolaridad y seguro médico',
     route: '/crear-documento/manutencion',
     icon: Users,
   },
@@ -53,7 +53,7 @@ const CREATE_DOC_OPTIONS = [
   },
   {
     title: 'Distribución de Bienes',
-    subtitle: 'Balance de activos, pasivos, patrimonio neto común y adjudicación',
+    subtitle: 'Activos, pasivos, patrimonio neto común y adjudicación',
     route: '/crear-documento/distribucion-bienes',
     icon: Scale,
   },
@@ -67,6 +67,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false);
   const [signingDoc, setSigningDoc] = useState<DocumentItem | null>(null);
   const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null);
+  const [emailContext, setEmailContext] = useState<EmailDraftContext | null>(null);
 
   const signature = useSignature(activeActor.name, activeActor.roleTitle);
   const shareController = useShareLinks(vaultController.appendLog);
@@ -102,6 +103,23 @@ export const HomeView: React.FC<HomeViewProps> = ({
     shareController.loadLinks({ documentId: doc.id });
   };
 
+  const handleOpenEmailForDoc = (doc: DocumentItem) => {
+    setEmailContext({
+      defaultSubject: `CoParenta: ${doc.file_name}`,
+      defaultBody: [
+        `Hola,`,
+        ``,
+        `Te comparto la actualización del documento "${doc.file_name}" (${doc.status}) resguardado en la bóveda ${doc.vault} / ${doc.folder} en CoParenta.`,
+        doc.hash_sha256 ? `Huella de integridad SHA-256: ${doc.hash_sha256}` : '',
+        ``,
+        `Enviado por ${activeActor.name} desde CoParenta.`,
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      resourceLabel: doc.file_name,
+    });
+  };
+
   const handleEditDocument = (doc: DocumentItem) => {
     const tipo = doc.template_type || 'manutencion';
     navigate(`/crear-documento/${tipo}?docId=${doc.id}`);
@@ -114,11 +132,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-14" aria-label="Inicio CoParenta">
-      {/* HERO CENTRADO */}
-      <section className="mx-auto max-w-3xl text-center" aria-labelledby="hero-title">
-        <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-brand-silver bg-brand-white px-3.5 py-1 text-[11px] font-semibold uppercase tracking-widest text-brand-pine">
-          <ShieldCheck className="h-3.5 w-3.5 text-brand-emerald" aria-hidden="true" />
-          Plataforma Legal Familiar · CobraTEK
+      {/* HERO CENTRADO Y LIMPIO CON LOGO */}
+      <section className="mx-auto max-w-2xl text-center" aria-labelledby="hero-title">
+        <div className="mb-4 flex justify-center">
+          <CoParentaBrandMark className="h-16 w-16" />
         </div>
 
         <h1
@@ -136,47 +153,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </p>
       </section>
 
-      {/* BARRA DE NAVEGACIÓN RÁPIDA DE 4 ACCESOS */}
-      <nav
-        aria-label="Accesos rápidos principales"
-        className="mx-auto mt-8 grid max-w-4xl grid-cols-2 gap-2.5 sm:grid-cols-4"
-      >
-        <Link
-          to="/crear-documento/manutencion"
-          className="flex items-center justify-center gap-2 rounded-xl border border-brand-silver bg-brand-white px-3.5 py-2.5 text-xs font-semibold text-neutral-800 transition hover:border-brand-emerald hover:bg-brand-mint/15 hover:text-brand-pine"
-        >
-          <FilePlus2 className="h-4 w-4 text-brand-emerald" aria-hidden="true" />
-          <span>Crear Documento</span>
-        </Link>
-
-        <Link
-          to="/asistente?modo=consulta"
-          className="flex items-center justify-center gap-2 rounded-xl border border-brand-silver bg-brand-white px-3.5 py-2.5 text-xs font-semibold text-neutral-800 transition hover:border-brand-emerald hover:bg-brand-mint/15 hover:text-brand-pine"
-        >
-          <MessageSquareText className="h-4 w-4 text-brand-emerald" aria-hidden="true" />
-          <span>Hacer Consulta Legal</span>
-        </Link>
-
-        <Link
-          to="/asistente?modo=analizar"
-          className="flex items-center justify-center gap-2 rounded-xl border border-brand-silver bg-brand-white px-3.5 py-2.5 text-xs font-semibold text-neutral-800 transition hover:border-brand-emerald hover:bg-brand-mint/15 hover:text-brand-pine"
-        >
-          <FileSearch className="h-4 w-4 text-brand-emerald" aria-hidden="true" />
-          <span>Analizar Documento</span>
-        </Link>
-
-        <Link
-          to="/boveda"
-          className="flex items-center justify-center gap-2 rounded-xl border border-brand-silver bg-brand-white px-3.5 py-2.5 text-xs font-semibold text-neutral-800 transition hover:border-brand-emerald hover:bg-brand-mint/15 hover:text-brand-pine"
-        >
-          <FolderLock className="h-4 w-4 text-brand-emerald" aria-hidden="true" />
-          <span>Bóveda Cifrada</span>
-        </Link>
-      </nav>
-
-      {/* 3 TARJETAS PRINCIPALES */}
-      <section aria-label="Acciones principales" className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
-        {/* CARD 1: CREAR DOCUMENTO (MENÚ DESPLEGABLE EN HOVER Y CLIC) */}
+      {/* 3 TARJETAS PRINCIPALES (SIN BARRA DUPLICADA) */}
+      <section aria-label="Acciones principales" className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
+        {/* CARD 1: CREAR DOCUMENTO (DESPLIEGA EN HOVER Y CLIC) */}
         <article
           onMouseEnter={() => setIsCreateMenuOpen(true)}
           onMouseLeave={() => setIsCreateMenuOpen(false)}
@@ -196,7 +175,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 aria-controls="create-doc-submenu"
                 className="inline-flex items-center gap-1 rounded-lg border border-brand-silver px-2.5 py-1 text-[11px] font-semibold text-brand-pine hover:border-brand-emerald"
               >
-                Opciones
+                Elegir
                 <ChevronDown
                   className={`h-3.5 w-3.5 transition-transform duration-200 ${
                     isCreateMenuOpen ? 'rotate-180' : ''
@@ -210,12 +189,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
               Crear Documento
             </h2>
             <p className="mt-1.5 text-xs leading-relaxed text-brand-steel">
-              Redacta acuerdos legales familiares con cálculos automáticos, firma electrónica y
-              resguardo en bóveda.
+              Redacta acuerdos claros con cálculos automáticos, firma electrónica y resguardo en
+              tu bóveda.
             </p>
           </div>
 
-          {/* Menú integrado desplegable suavemente */}
           <div
             id="create-doc-submenu"
             className={`overflow-hidden transition-all duration-300 ${
@@ -257,7 +235,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               onClick={() => setIsCreateMenuOpen(true)}
               className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-brand-pine hover:text-brand-emerald"
             >
-              <span>Ver 3 plantillas disponibles</span>
+              <span>Ver 3 plantillas</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           )}
@@ -273,8 +251,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
               Hacer Consulta Legal
             </h2>
             <p className="mt-1.5 text-xs leading-relaxed text-brand-steel">
-              Conversa con el Asistente IA de CoParenta sobre obligaciones alimentarias, permisos
-              de viaje o patrimonio familiar.
+              Conversa con nuestro asistente sobre manutención, viajes con menores o acuerdos de
+              patrimonio.
             </p>
           </div>
           <Link
@@ -296,8 +274,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               Analizar Documento
             </h2>
             <p className="mt-1.5 text-xs leading-relaxed text-brand-steel">
-              Adjunta hasta 5 archivos (comprobantes, convenios o borradores) para recibir una
-              revisión guiada y recomendaciones.
+              Adjunta hasta 5 archivos para recibir una revisión guiada y recomendaciones claras.
             </p>
           </div>
           <Link
@@ -310,7 +287,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </article>
       </section>
 
-      {/* APARTADO "MIS DOCUMENTOS" EN EL HOME */}
+      {/* APARTADO "MIS DOCUMENTOS" LIMPIO */}
       <section aria-labelledby="my-documents-heading" className="mt-12">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -321,44 +298,27 @@ export const HomeView: React.FC<HomeViewProps> = ({
               Mis Documentos
             </h2>
             <p className="text-xs text-brand-steel">
-              Registro en vivo de borradores y documentos firmados sincronizados con tus bóvedas
+              Tus borradores y documentos firmados guardados en bóveda
             </p>
           </div>
-          {vaultController.documents.length > 0 && (
-            <Link
-              to="/boveda"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-brand-silver bg-brand-white px-3 py-1.5 text-xs font-semibold text-brand-pine hover:border-brand-emerald"
-            >
-              <FolderLock className="h-3.5 w-3.5" aria-hidden="true" />
-              Ir a la Bóveda Cifrada
-            </Link>
-          )}
         </div>
 
         {vaultController.documents.length === 0 ? (
-          /* ESTADO INICIAL VACÍO (0 DOCUMENTOS PRECARGADOS) */
-          <div className="modular-card flex flex-col items-center justify-center px-6 py-14 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-brand-silver bg-neutral-50 text-brand-emerald">
-              <FileText className="h-7 w-7" aria-hidden="true" />
+          <div className="modular-card flex flex-col items-center justify-center px-6 py-12 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-silver bg-neutral-50 text-brand-emerald">
+              <FileText className="h-6 w-6" aria-hidden="true" />
             </div>
-            <p className="mt-4 text-sm font-semibold text-neutral-800">
+            <p className="mt-3.5 text-sm font-semibold text-neutral-800">
               No tienes documentos registrados todavía
             </p>
             <p className="mt-1 max-w-md text-xs text-brand-steel">
-              Cuando redactes, guardes o firmes un acuerdo, aparecerá aquí con acciones directas
-              para firmarlo, compartirlo o revisarlo en tu bóveda cifrada.
+              Elige una plantilla en la tarjeta Crear Documento de arriba o revisa tus carpetas en
+              la bóveda cifrada.
             </p>
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-              <Link
-                to="/crear-documento/manutencion"
-                className="inline-flex items-center gap-2 rounded-xl bg-brand-pine px-4 py-2.5 text-xs font-semibold text-brand-white transition hover:bg-brand-emerald"
-              >
-                <FilePlus2 className="h-4 w-4" aria-hidden="true" />
-                Crear primer documento
-              </Link>
+            <div className="mt-5">
               <Link
                 to="/boveda"
-                className="inline-flex items-center gap-2 rounded-xl border border-brand-silver bg-brand-white px-4 py-2.5 text-xs font-semibold text-brand-pine transition hover:border-brand-emerald hover:bg-brand-mint/15"
+                className="inline-flex items-center gap-2 rounded-xl border border-brand-silver bg-brand-white px-4 py-2 text-xs font-semibold text-brand-pine transition hover:border-brand-emerald hover:bg-brand-mint/15"
               >
                 <FolderLock className="h-4 w-4" aria-hidden="true" />
                 Ir a la Bóveda Cifrada
@@ -366,7 +326,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </div>
           </div>
         ) : (
-          /* LISTADO DINÁMICO DE DOCUMENTOS */
           <div className="modular-card overflow-hidden">
             <div className="divide-y divide-brand-silver">
               {vaultController.documents.map((doc) => {
@@ -420,11 +379,20 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
                       <button
                         type="button"
+                        onClick={() => handleOpenEmailForDoc(doc)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-brand-silver bg-brand-white px-3 py-1.5 text-xs font-semibold text-neutral-800 hover:border-brand-emerald hover:text-brand-pine"
+                      >
+                        <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                        Enviar correo
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => handleOpenShare(doc)}
                         className="inline-flex items-center gap-1.5 rounded-xl border border-brand-silver bg-brand-white px-3 py-1.5 text-xs font-semibold text-neutral-800 hover:border-brand-emerald hover:text-brand-pine"
                       >
                         <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        Compartir enlace
+                        Compartir
                       </button>
 
                       {activeActor.canEditDocuments && (
@@ -455,7 +423,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
         )}
       </section>
 
-      {/* Modal de Firma directa desde Home */}
       <SignatureModal
         isOpen={signature.isSignatureModalOpen}
         documentTitle={signingDoc?.file_name}
@@ -475,7 +442,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
         onConfirm={handleConfirmHomeSignature}
       />
 
-      {/* Modal de Compartición directa desde Home */}
       <ShareDocumentModal
         target={shareTarget}
         activeActor={activeActor}
@@ -490,6 +456,30 @@ export const HomeView: React.FC<HomeViewProps> = ({
         onRevokeLink={shareController.revokeLink}
         onCopy={shareController.copyToClipboard}
         buildPublicUrl={shareController.buildPublicUrl}
+        onSendLinkByEmail={(link, publicUrl) =>
+          setEmailContext({
+            defaultSubject: `Enlace verificado CoParenta: ${link.file_name}`,
+            defaultBody: [
+              `Hola,`,
+              ``,
+              `${activeActor.name} te ha compartido acceso seguro a "${link.file_name}" mediante CoParenta.`,
+              ``,
+              `Enlace de verificación: ${publicUrl}`,
+              `Código de seguridad (6 caracteres): ${link.security_code}`,
+              `Vigencia hasta: ${link.expires_at}`,
+            ].join('\n'),
+            resourceLabel: link.file_name,
+          })
+        }
+      />
+
+      <SendEmailModal
+        context={emailContext}
+        senderName={activeActor.name}
+        onClose={() => setEmailContext(null)}
+        onEmailSent={(info) =>
+          vaultController.appendLog('EMAIL_SENT', `${info.to} (${info.resourceLabel})`, 'OK')
+        }
       />
     </main>
   );

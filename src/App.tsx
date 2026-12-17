@@ -1,19 +1,14 @@
 /**
  * CoParenta by CobraTEK — Enrutador Principal Multipágina (HashRouter)
- * Rutas:
- *  - `/`                         -> HomeView
- *  - `/asistente`                -> AssistantView (?modo=crear|consulta|analizar)
- *  - `/crear-documento/:tipo`    -> DocumentBuilderView (manutencion | permiso-viaje | distribucion-bienes)
- *  - `/boveda`                   -> VaultView
- *  - `/shared/:token`            -> PublicSharedView (sin inicio de sesión)
+ * Incluye guardia de confirmación al salir de un cuestionario con cambios sin guardar.
  */
 
 import React, { useState } from 'react';
-import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { HashRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { ConfirmLeaveModal } from './components/ConfirmLeaveModal';
 import { Navbar } from './components/Navbar';
 import { useVaultStorage } from './controllers/useVaultStorage';
 import { ACTORS } from './models/pilotData';
-import { CONNECTION_MODE } from './services/supabaseClient';
 import { AssistantView } from './views/AssistantView';
 import { DocumentBuilderView } from './views/DocumentBuilderView';
 import { HomeView } from './views/HomeView';
@@ -21,10 +16,21 @@ import { PublicSharedView } from './views/PublicSharedView';
 import { VaultView } from './views/VaultView';
 
 const AuthenticatedShell: React.FC = () => {
+  const navigate = useNavigate();
   const [activeActorId, setActiveActorId] = useState<string>(ACTORS[0].id);
-  const activeActor = ACTORS.find((a) => a.id === activeActorId) || ACTORS[0];
+  const [hasUnsavedFormChanges, setHasUnsavedFormChanges] = useState(false);
+  const [pendingNavTo, setPendingNavTo] = useState<string | null>(null);
 
+  const activeActor = ACTORS.find((a) => a.id === activeActorId) || ACTORS[0];
   const vaultController = useVaultStorage(activeActor.name);
+
+  const handleAttemptNavigate = (to: string) => {
+    if (hasUnsavedFormChanges) {
+      setPendingNavTo(to);
+    } else {
+      navigate(to);
+    }
+  };
 
   return (
     <div className="flex min-h-screen flex-col bg-brand-white">
@@ -32,8 +38,8 @@ const AuthenticatedShell: React.FC = () => {
         actors={ACTORS}
         activeActor={activeActor}
         onSelectActor={setActiveActorId}
-        connectionMode={vaultController.dataSource || CONNECTION_MODE}
         vaultUnlocked={vaultController.isUnlocked}
+        onAttemptNavigate={handleAttemptNavigate}
       />
 
       <div className="flex-1">
@@ -57,6 +63,7 @@ const AuthenticatedShell: React.FC = () => {
               <DocumentBuilderView
                 activeActor={activeActor}
                 vaultController={vaultController}
+                onDirtyChange={setHasUnsavedFormChanges}
               />
             }
           />
@@ -76,8 +83,19 @@ const AuthenticatedShell: React.FC = () => {
 
       <footer className="border-t border-brand-silver bg-brand-white py-4 text-center text-xs text-brand-steel">
         CoParenta by <strong className="text-brand-pine">CobraTEK</strong> · Cuentas claras
-        forjan familias · Custodia Cifrada AES-256 / TLS 1.3 · WCAG 2.1 AA
+        forjan familias
       </footer>
+
+      <ConfirmLeaveModal
+        isOpen={Boolean(pendingNavTo)}
+        onCancel={() => setPendingNavTo(null)}
+        onConfirmLeave={() => {
+          const target = pendingNavTo;
+          setPendingNavTo(null);
+          setHasUnsavedFormChanges(false);
+          if (target) navigate(target);
+        }}
+      />
     </div>
   );
 };

@@ -24,6 +24,7 @@ import {
   KeyRound,
   Link2,
   Lock,
+  Mail,
   PenTool,
   Plus,
   RefreshCw,
@@ -34,6 +35,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { DocumentViewerModal } from '../components/DocumentViewerModal';
+import { EmailDraftContext, SendEmailModal } from '../components/SendEmailModal';
 import { ShareDocumentModal, ShareTarget } from '../components/ShareDocumentModal';
 import { SignatureModal } from '../components/SignatureModal';
 import { useShareLinks } from '../controllers/useShareLinks';
@@ -58,6 +60,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
   const [viewingDoc, setViewingDoc] = useState<DocumentItem | null>(null);
   const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null);
   const [signingDoc, setSigningDoc] = useState<DocumentItem | null>(null);
+  const [emailContext, setEmailContext] = useState<EmailDraftContext | null>(null);
 
   // Creación de nueva bóveda personalizada
   const [isCreatingVaultOpen, setIsCreatingVaultOpen] = useState(false);
@@ -683,6 +686,30 @@ export const VaultView: React.FC<VaultViewProps> = ({
 
                         <button
                           type="button"
+                          onClick={() =>
+                            setEmailContext({
+                              defaultSubject: `CoParenta: ${doc.file_name}`,
+                              defaultBody: [
+                                `Hola,`,
+                                ``,
+                                `Te comparto referencia del documento "${doc.file_name}" (${doc.status}) resguardado en la bóveda ${doc.vault} / ${doc.folder}.`,
+                                doc.hash_sha256 ? `SHA-256: ${doc.hash_sha256}` : '',
+                                ``,
+                                `Enviado por ${activeActor.name} desde CoParenta.`,
+                              ]
+                                .filter(Boolean)
+                                .join('\n'),
+                              resourceLabel: doc.file_name,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 rounded-xl border border-brand-silver bg-brand-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:border-brand-emerald hover:text-brand-pine"
+                        >
+                          <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                          Correo
+                        </button>
+
+                        <button
+                          type="button"
                           onClick={() => handleShareDocument(doc)}
                           className="inline-flex items-center gap-1 rounded-xl border border-brand-emerald bg-brand-emerald/10 px-2.5 py-1.5 text-xs font-semibold text-brand-pine hover:bg-brand-mint/30"
                         >
@@ -707,7 +734,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                 </h2>
               </div>
               <span className="text-[11px] text-brand-steel">
-                Revocación en tiempo real mediante Supabase Realtime
+                Revocación sincronizada al instante
               </span>
             </div>
 
@@ -804,6 +831,30 @@ export const VaultView: React.FC<VaultViewProps> = ({
         onRevokeLink={shareController.revokeLink}
         onCopy={shareController.copyToClipboard}
         buildPublicUrl={shareController.buildPublicUrl}
+        onSendLinkByEmail={(link, publicUrl) =>
+          setEmailContext({
+            defaultSubject: `Enlace verificado CoParenta: ${link.file_name}`,
+            defaultBody: [
+              `Hola,`,
+              ``,
+              `${activeActor.name} te ha compartido acceso seguro a "${link.file_name}" desde CoParenta.`,
+              ``,
+              `Enlace de verificación: ${publicUrl}`,
+              `Código de seguridad (6 caracteres): ${link.security_code}`,
+              `Vigencia hasta: ${link.expires_at}`,
+            ].join('\n'),
+            resourceLabel: link.file_name,
+          })
+        }
+      />
+
+      <SendEmailModal
+        context={emailContext}
+        senderName={activeActor.name}
+        onClose={() => setEmailContext(null)}
+        onEmailSent={(info) =>
+          vaultController.appendLog('EMAIL_SENT', `${info.to} (${info.resourceLabel})`, 'OK')
+        }
       />
     </main>
   );

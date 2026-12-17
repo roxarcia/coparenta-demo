@@ -1,11 +1,8 @@
 /**
  * CoParenta by CobraTEK — Controlador: useLegalAssistant
- * Gestiona:
- *  1) Chat conversacional de AssistantView (/asistente) en modos crear, consulta y analizar
- *     con carga de hasta 5 archivos, razonamiento progresivo y escritura en streaming.
- *  2) Asistente "Ayúdame a responder" para campos descriptivos en DocumentBuilderView.
- *
- * Regla estricta: Cero emojis Unicode en mensajes, estados o cláusulas generadas.
+ * Motor conversacional local (sin API externa) con tono cercano, claro y humano.
+ * Detecta saludos ("hola", "buenos días", etc.) e invita amablemente a hacer una
+ * consulta o elegir un documento, manteniendo cero emojis Unicode.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -21,9 +18,9 @@ import {
 const MAX_ATTACHMENTS = 5;
 
 const REASONING_STEPS = [
-  'Analizando consulta...',
-  'Verificando criterios legales...',
-  'Redactando respuesta...',
+  'Leyendo tu mensaje...',
+  'Revisando criterios clave...',
+  'Preparando una respuesta clara...',
 ];
 
 function inferActionCards(prompt: string, mode: AssistantMode): AssistantActionCard[] {
@@ -40,7 +37,7 @@ function inferActionCards(prompt: string, mode: AssistantMode): AssistantActionC
   if (matchesSupport || (!matchesTravel && !matchesAssets && mode === 'crear')) {
     cards.push({
       label: 'Manutención Infantil',
-      description: 'Cuestionario con cálculo proporcional de ingresos y gastos del menor.',
+      description: 'Calcula aportes proporcionales y genera el acuerdo paso a paso.',
       route: '/crear-documento/manutencion',
       templateType: 'manutencion',
     });
@@ -48,7 +45,7 @@ function inferActionCards(prompt: string, mode: AssistantMode): AssistantActionC
   if (matchesTravel || (!matchesSupport && !matchesAssets && mode === 'crear')) {
     cards.push({
       label: 'Permiso de Viaje',
-      description: 'Autorización temporal verificable con itinerario y cláusula médica.',
+      description: 'Prepara una autorización de salida con fechas y cobertura médica.',
       route: '/crear-documento/permiso-viaje',
       templateType: 'permiso-viaje',
     });
@@ -56,7 +53,7 @@ function inferActionCards(prompt: string, mode: AssistantMode): AssistantActionC
   if (matchesAssets || (!matchesSupport && !matchesTravel && mode === 'crear')) {
     cards.push({
       label: 'Distribución de Bienes',
-      description: 'Balance de activos, pasivos, patrimonio neto común y adjudicación.',
+      description: 'Ordena activos, pasivos y reparto neto en un acuerdo claro.',
       route: '/crear-documento/distribucion-bienes',
       templateType: 'distribucion-bienes',
     });
@@ -66,19 +63,19 @@ function inferActionCards(prompt: string, mode: AssistantMode): AssistantActionC
     cards.push(
       {
         label: 'Manutención Infantil',
-        description: 'Formaliza el cálculo y cuota mensual alimentaria.',
+        description: 'Calcula y deja por escrito el acuerdo mensual.',
         route: '/crear-documento/manutencion',
         templateType: 'manutencion',
       },
       {
         label: 'Permiso de Viaje',
-        description: 'Genera una autorización temporal para traslado de menores.',
+        description: 'Autoriza un viaje temporal de forma verificable.',
         route: '/crear-documento/permiso-viaje',
         templateType: 'permiso-viaje',
       },
       {
         label: 'Distribución de Bienes',
-        description: 'Documenta el reparto de activos y pasivos comunes.',
+        description: 'Organiza el inventario y reparto patrimonial.',
         route: '/crear-documento/distribucion-bienes',
         templateType: 'distribucion-bienes',
       }
@@ -93,90 +90,116 @@ function buildAssistantResponse(
   mode: AssistantMode,
   attachments: ProofAttachment[]
 ): string {
-  const lower = prompt.toLowerCase();
+  const trimmed = prompt.trim();
+  const lower = trimmed.toLowerCase();
   const filesSummary =
     attachments.length > 0
-      ? `Se han revisado ${attachments.length} archivo(s) adjunto(s): ${attachments
+      ? `Recibí tus ${attachments.length} archivo(s): ${attachments
           .map((a) => a.name)
           .join(', ')}.\n\n`
       : '';
 
+  // Saludos breves: respuesta cálida que guía hacia una consulta legal o documento
+  if (
+    /^(hola|holi|hey|buenas|buenos d[ií]as|buenas tardes|buenas noches|qu[eé] tal|saludos)[!.,?\s]*$/i.test(
+      lower
+    )
+  ) {
+    return (
+      `Hola, qué gusto saludarte. Estoy aquí para acompañarte y ayudarte a resolver tus dudas con claridad.\n\n` +
+      `Cuéntame, ¿qué consulta legal te gustaría hacer hoy? Puedo orientarte sobre:\n` +
+      `- Cómo acordar o calcular una manutención infantil justa.\n` +
+      `- Qué necesitas para autorizar un viaje temporal con tus hijos.\n` +
+      `- Cómo organizar una distribución clara de bienes y gastos compartidos.\n` +
+      `- Revisar un borrador o comprobante si quieres adjuntarlo aquí.\n\n` +
+      `Escríbeme tu situación con tus propias palabras o elige una de las opciones de abajo si prefieres empezar un documento de una vez.`
+    );
+  }
+
+  if (/^(gracias|muchas gracias|mil gracias|perfecto|listo|genial)[!.,?\s]*$/i.test(lower)) {
+    return (
+      `Con muchísimo gusto. Cuando necesites revisar otro tema, preparar un nuevo acuerdo o resolver cualquier duda, aquí voy a estar para ayudarte.\n\n` +
+      `Si deseas continuar ahora, puedes escribir otra consulta o abrir directamente alguno de los documentos de abajo.`
+    );
+  }
+
   if (mode === 'analizar') {
     return (
       `${filesSummary}` +
-      `INFORME DE ANÁLISIS DOCUMENTAL — COPARENTA IA\n\n` +
-      `1. Revisión de estructura y cláusulas:\n` +
-      `- Se verificó la coherencia entre obligaciones económicas, identificación de las partes y plazos de cumplimiento.\n` +
-      `- Recomendación prioritaria: incluir una cláusula expresa de revisión anual y respaldo verificable en la Bóveda Cifrada.\n\n` +
-      `2. Puntos de atención detectados:\n` +
-      `- Asegúrate de que todos los montos indiquen moneda exacta (USD) y fecha límite mensual de pago.\n` +
-      `- Para validez probatoria ante terceros o autoridades, formaliza el borrador con firma electrónica y sello SHA-256.\n\n` +
-      `3. Siguiente paso sugerido:\n` +
-      `Puedes abrir directamente cualquiera de los constructores guiados a continuación para generar una versión actualizada y lista para firma.`
+      `Ya revisé la información que me compartiste. Te resumo los puntos más importantes a tener en cuenta:\n\n` +
+      `1. Claridad en los compromisos:\n` +
+      `- Conviene verificar que nombres, fechas de pago y montos en USD queden escritos de forma exacta para evitar malentendidos más adelante.\n\n` +
+      `2. Cláusulas que vale la pena reforzar:\n` +
+      `- Te sugiero dejar por escrito cómo se aprobarán gastos extraordinarios (como salud o actividades escolares) y fijar una revisión anual sencilla.\n` +
+      `- Cuando estén de acuerdo con el texto final, fírmenlo electrónicamente y guárdenlo en la bóveda para conservar el respaldo intacto.\n\n` +
+      `Si quieres pasar esto en limpio a un formato listo para firmar, abre cualquiera de las tarjetas de abajo.`
     );
   }
 
   if (mode === 'consulta') {
-    if (/manutenci|aliment|cuota|colegio/.test(lower)) {
+    if (/manutenci|aliment|cuota|colegio|pens[ií][oó]n|gasto/.test(lower)) {
       return (
         `${filesSummary}` +
-        `ORIENTACIÓN LEGAL FAMILIAR — MANUTENCIÓN INFANTIL\n\n` +
-        `1. Criterio de proporcionalidad:\n` +
-        `- La cuota alimentaria se calcula en función de la capacidad contributiva combinada de ambos progenitores y las necesidades ordinarias y extraordinarias del menor (educación, salud y vivienda).\n\n` +
-        `2. Documentación recomendada:\n` +
-        `- Constancias recientes de ingresos de ambas partes, recibos de colegiatura y póliza de seguro médico infantil.\n\n` +
-        `3. Formalización recomendada:\n` +
-        `- Utiliza el constructor de Manutención Infantil para calcular el porcentaje exacto en tiempo real, firmar electrónicamente y resguardar el acuerdo en tu Bóveda Cifrada.`
+        `Entiendo perfectamente tu consulta sobre manutención infantil. Para que las cuentas queden claras y justas para ambos, normalmente se sigue esta lógica:\n\n` +
+        `1. Reparto proporcional a los ingresos:\n` +
+        `- Se suman los ingresos mensuales de ambos progenitores para conocer qué porcentaje aporta cada uno.\n` +
+        `- Ese porcentaje se aplica sobre el presupuesto mensual del menor (necesidades básicas más gastos fijos como colegio y seguro médico).\n\n` +
+        `2. Qué conviene dejar acordado por escrito:\n` +
+        `- El monto exacto, el día límite de pago cada mes, el medio de transferencia y cómo se dividirán gastos imprevistos.\n\n` +
+        `Si quieres probar los números reales ahora mismo, entra al formulario de Manutención Infantil de abajo: te calcula todo en vivo mientras llenas los campos.`
       );
     }
 
-    if (/viaj|permiso|pasaporte|salida/.test(lower)) {
+    if (/viaj|permiso|pasaporte|salida|vacacion|vuelo/.test(lower)) {
       return (
         `${filesSummary}` +
-        `ORIENTACIÓN LEGAL FAMILIAR — PERMISO TEMPORAL DE VIAJE\n\n` +
-        `1. Requisitos esenciales del documento:\n` +
-        `- Identificación completa del menor y su pasaporte, datos del progenitor autorizante, datos del acompañante responsable, destino exacto y fechas cerradas de salida y retorno.\n\n` +
-        `2. Cláusula médica preventiva:\n` +
-        `- Es altamente recomendable incorporar autorización médica temporal de urgencia junto con un teléfono de contacto disponible 24/7.\n\n` +
-        `3. Verificación ante autoridades:\n` +
-        `- Una vez firmado y archivado en CoParenta, podrás emitir un enlace probatorio revocable con código de seguridad de 6 caracteres.`
+        `Te cuento qué es lo más importante para dejar listo un permiso temporal de viaje sin contratiempos:\n\n` +
+        `1. Datos indispensables:\n` +
+        `- Nombre completo y documento del menor, quién autoriza, quién acompaña el viaje, destino exacto y fechas cerradas de ida y regreso.\n\n` +
+        `2. Detalles que dan tranquilidad a ambos:\n` +
+        `- Incluir autorización médica de urgencia durante esas fechas, dirección de hospedaje, teléfono 24/7 y cómo se mantendrá la comunicación diaria.\n\n` +
+        `Puedes redactarlo en pocos minutos desde la tarjeta de Permiso de Viaje que te dejo abajo.`
       );
     }
 
-    if (/bien|patrimoni|casa|hipoteca|deuda|repart/.test(lower)) {
+    if (/bien|patrimoni|casa|vivienda|hipoteca|deuda|repart|auto|veh[ií]culo/.test(lower)) {
       return (
         `${filesSummary}` +
-        `ORIENTACIÓN LEGAL FAMILIAR — DISTRIBUCIÓN DE BIENES\n\n` +
-        `1. Determinación del patrimonio neto común:\n` +
-        `- Se consolidan primero todos los activos comunes (inmuebles, cuentas financieras, vehículos y muebles) y se deducen íntegramente los pasivos vigentes (hipotecas y deudas comunes).\n\n` +
-        `2. Regla de transparencia:\n` +
-        `- El convenio debe detallar los porcentajes de adjudicación, el tratamiento de pasivos y el plazo máximo de entrega o escrituración.\n\n` +
-        `3. Siguiente paso:\n` +
-        `- Inicia el constructor de Distribución de Bienes para obtener el balance automático en tiempo real.`
+        `Cuando se trata de distribuir bienes compartidos, lo más sano es empezar poniendo todo sobre la mesa de forma ordenada:\n\n` +
+        `1. Primero el balance real:\n` +
+        `- Sumamos el valor estimado de los bienes comunes (vivienda, ahorros, vehículos) y restamos las deudas pendientes (como hipotecas o créditos compartidos) para obtener el patrimonio neto real.\n\n` +
+        `2. Luego la forma de entrega:\n` +
+        `- Se define el porcentaje o bien que corresponde a cada parte, quién asume cada deuda y el plazo máximo para traspasos o escrituración.\n\n` +
+        `Abajo te dejo acceso directo al formulario de Distribución de Bienes para que veas el cálculo neto automáticamente.`
+      );
+    }
+
+    if (/custodia|visita|convivencia|mudanz|fines de semana|crianza/.test(lower)) {
+      return (
+        `${filesSummary}` +
+        `Sobre organización familiar y convivencia, lo que mejor suele funcionar es pactar rutinas claras y previsibles pensando siempre en la tranquilidad de los hijos:\n\n` +
+        `- Dejar definidos horarios de entrega, vacaciones, fechas especiales y un canal respetuoso de comunicación para cambios imprevistos.\n` +
+        `- Si además involucra viajes o ajuste de gastos mensuales, dejarlo respaldado por escrito evita confusiones futuras.\n\n` +
+        `Si quieres contarme un poco más de tu caso o pasar directo a redactar un documento, elige una opción abajo o escríbeme otro detalle.`
       );
     }
 
     return (
       `${filesSummary}` +
-      `ORIENTACIÓN LEGAL FAMILIAR — COPARENTA IA\n\n` +
-      `He analizado tu consulta: "${prompt.trim()}".\n\n` +
-      `1. Principio rector:\n` +
-      `- Todo acuerdo familiar debe redactarse con términos verificables, plazos concretos y foco prioritario en la estabilidad y el bienestar de los menores.\n\n` +
-      `2. Buenas prácticas en CoParenta:\n` +
-      `- Documenta los acuerdos por escrito, aplica firma electrónica con sello criptográfico SHA-256 y conserva las versiones bajo el Protocolo CobraTEK (AAAA-MM_Nombre_vX) en tu Bóveda Cifrada.\n\n` +
-      `3. Trámites relacionados:\n` +
-      `Selecciona una de las tarjetas inferiores para redactar el instrumento legal correspondiente.`
+      `Gracias por compartirlo conmigo. Para ayudarte mejor con "${trimmed}", lo ideal es aterrizar los acuerdos en términos sencillos, concretos y verificables para ambas partes:\n\n` +
+      `- Definir claramente qué se acuerda, en qué fechas y cómo se respaldará cada compromiso.\n` +
+      `- Una vez consensuado, firmarlo electrónicamente y guardarlo en tu bóveda cifrada para tenerlo siempre a mano.\n\n` +
+      `Si quieres que afinemos un tema puntual (manutención, viajes o distribución de bienes), escríbeme los detalles o abre una de las plantillas de abajo.`
     );
   }
 
   return (
     `${filesSummary}` +
-    `ASISTENTE DE CREACIÓN DOCUMENTAL — COPARENTA IA\n\n` +
-    `He identificado el flujo recomendado para tu solicitud: "${prompt.trim()}".\n\n` +
-    `- Todos los formularios inician en blanco con guías contextuales para que ingreses tus datos reales.\n` +
-    `- La vista previa se actualiza y recalcula automáticamente mientras completas cada campo.\n` +
-    `- Al finalizar, podrás editar el texto enriquecido, exportar a PDF real, firmar electrónicamente y guardarlo en una bóveda existente o nueva.\n\n` +
-    `Haz clic en la tarjeta correspondiente para iniciar el documento:`
+    `Perfecto, podemos preparar ese documento paso a paso sin complicarte.\n\n` +
+    `- El formulario arranca limpio para que llenes solo tus datos reales.\n` +
+    `- A la derecha puedes ver cómo se va redactando en vivo (o esconder la vista previa cuando quieras enfocarte).\n` +
+    `- Al terminar podrás descargarlo en PDF, firmarlo electrónicamente, enviarlo por correo y guardarlo en la bóveda que elijas.\n\n` +
+    `Elige abajo el documento con el que quieres comenzar:`
   );
 }
 
@@ -189,7 +212,6 @@ export function useLegalAssistant(initialMode: AssistantMode = 'consulta') {
   const [isReasoning, setIsReasoning] = useState(false);
   const [reasoningStepIndex, setReasoningStepIndex] = useState(0);
 
-  // Estado del asistente "Ayúdame a responder" para DocumentBuilderView
   const [isHelperOpen, setIsHelperOpen] = useState(false);
   const [isHelperThinking, setIsHelperThinking] = useState(false);
   const [helperTemplateType, setHelperTemplateType] =
@@ -266,8 +288,8 @@ export function useLegalAssistant(initialMode: AssistantMode = 'consulta') {
       setIsReasoning(true);
       setReasoningStepIndex(0);
 
-      const t1 = window.setTimeout(() => setReasoningStepIndex(1), 750);
-      const t2 = window.setTimeout(() => setReasoningStepIndex(2), 1500);
+      const t1 = window.setTimeout(() => setReasoningStepIndex(1), 650);
+      const t2 = window.setTimeout(() => setReasoningStepIndex(2), 1300);
 
       const fullText = buildAssistantResponse(cleanPrompt, activeMode, currentFiles);
       const actionCards = inferActionCards(cleanPrompt, activeMode);
@@ -290,7 +312,7 @@ export function useLegalAssistant(initialMode: AssistantMode = 'consulta') {
         setMessages((prev) => [...prev, initialAiMsg]);
 
         let cursor = 0;
-        const stepChars = 16;
+        const stepChars = 18;
         const intervalId = window.setInterval(() => {
           cursor += stepChars;
           if (cursor >= fullText.length) {
@@ -309,16 +331,15 @@ export function useLegalAssistant(initialMode: AssistantMode = 'consulta') {
               )
             );
           }
-        }, 18);
+        }, 16);
         timersRef.current.push(intervalId);
-      }, 2200);
+      }, 1900);
 
       timersRef.current.push(t1, t2, t3);
     },
     [attachments, isReasoning, mode]
   );
 
-  // Asistente "Ayúdame a responder" para cualquier documento
   const openFieldHelper = useCallback((templateType: LegalTemplateType) => {
     setHelperTemplateType(templateType);
     setIsHelperOpen(true);
@@ -333,7 +354,7 @@ export function useLegalAssistant(initialMode: AssistantMode = 'consulta') {
 
     const t = window.setTimeout(() => {
       setIsHelperThinking(false);
-    }, 800);
+    }, 700);
     timersRef.current.push(t);
   }, []);
 

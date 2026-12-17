@@ -115,7 +115,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
             >
               {actors.map((actor) => (
                 <option key={actor.id} value={actor.id}>
-                  {actor.label}
+                  {actor.name}
                 </option>
               ))}
             </select>

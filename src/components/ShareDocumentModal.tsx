@@ -12,6 +12,7 @@ import {
   FolderLock,
   KeyRound,
   Link2,
+  Mail,
   ShieldAlert,
   Trash2,
   UserPlus,
@@ -56,6 +57,7 @@ interface ShareDocumentModalProps {
   onRevokeLink: (linkId: string) => Promise<unknown>;
   onCopy: (text: string, markerId: string) => void;
   buildPublicUrl: (token: string) => string;
+  onSendLinkByEmail?: (link: SharedLink, publicUrl: string) => void;
 }
 
 export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
@@ -72,6 +74,7 @@ export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
   onRevokeLink,
   onCopy,
   buildPublicUrl,
+  onSendLinkByEmail,
 }) => {
   const [activeTab, setActiveTab] = useState<'external' | 'collaborators'>('external');
   const [inviteEmail, setInviteEmail] = useState('');
@@ -392,6 +395,16 @@ export const ShareDocumentModal: React.FC<ShareDocumentModalProps> = ({
                             <ExternalLink className="h-3.5 w-3.5" />
                             Abrir
                           </a>
+                          {onSendLinkByEmail && item.is_active && (
+                            <button
+                              type="button"
+                              onClick={() => onSendLinkByEmail(item, publicUrl)}
+                              className="inline-flex items-center gap-1 rounded-xl border border-brand-silver bg-brand-white px-2.5 py-1.5 text-xs font-semibold text-neutral-800 hover:border-brand-emerald hover:text-brand-pine"
+                            >
+                              <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                              Enviar correo
+                            </button>
+                          )}
                         </div>
 
                         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-brand-silver/60 pt-3">
