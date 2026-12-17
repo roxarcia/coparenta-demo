@@ -33,7 +33,7 @@ const AuthenticatedShell: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-brand-white">
+    <div className="flex min-h-screen flex-col bg-[#F2F6F4]">
       <Navbar
         actors={ACTORS}
         activeActor={activeActor}
@@ -81,7 +81,7 @@ const AuthenticatedShell: React.FC = () => {
         </Routes>
       </div>
 
-      <footer className="border-t border-brand-silver bg-brand-white py-4 text-center text-xs text-brand-steel">
+      <footer className="border-t border-[#CBD5CF] bg-brand-white py-4 text-center text-xs text-neutral-600">
         CoParenta by <strong className="text-brand-pine">CobraTEK</strong> · Cuentas claras
         forjan familias
       </footer>

@@ -2,20 +2,22 @@
 @tailwind components;
 @tailwind utilities;
 
-/* [ESTILO PERSONALIZABLE] Sistema de diseño CobraTEK para CoParenta */
+/* [ESTILO PERSONALIZABLE] Sistema de diseño CobraTEK con alto contraste para CoParenta */
 @layer base {
   :root {
     --brand-emerald: #6CB892;
     --brand-pine: #4F9975;
+    --brand-pine-dark: #3B7A5B;
     --brand-mint: #8ACDAB;
-    --brand-steel: #969696;
-    --brand-silver: #DCDCDC;
+    --brand-steel: #5F6B66;
+    --brand-silver: #CBD5CF;
+    --brand-surface: #F2F6F4;
     --brand-white: #FEFFFE;
   }
 
   body {
-    background-color: #FEFFFE;
-    color: #1F2937;
+    background-color: #F2F6F4;
+    color: #111827;
     font-family: "Cocomat Pro", "Plus Jakarta Sans", "DM Sans", sans-serif;
   }
 
@@ -30,11 +32,15 @@
 }
 
 .modular-card {
-  @apply rounded-2xl border border-brand-silver bg-brand-white transition-all duration-200;
+  @apply rounded-2xl border border-[#CBD5CF] bg-brand-white shadow-sm transition-all duration-200;
+}
+
+.hero-title-shadow {
+  text-shadow: 0 4px 16px rgba(15, 42, 29, 0.34), 0 2px 4px rgba(15, 42, 29, 0.24);
 }
 
 .document-paper {
-  @apply rounded-xl border border-brand-silver bg-brand-white p-6 sm:p-8 text-neutral-900 shadow-sm;
+  @apply rounded-xl border border-[#CBD5CF] bg-brand-white p-6 sm:p-8 text-neutral-900 shadow-md;
 }
 
 .document-paper h1 {
@@ -46,17 +52,17 @@
 }
 
 .document-paper p {
-  @apply mb-3 text-sm leading-relaxed;
+  @apply mb-3 text-sm leading-relaxed text-neutral-800;
 }
 
 .document-paper ul {
-  @apply mb-3 list-disc space-y-1 pl-5 text-sm;
+  @apply mb-3 list-disc space-y-1 pl-5 text-sm text-neutral-800;
 }
 
 .doc-placeholder {
-  color: #969696;
+  color: #4F9975;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   letter-spacing: 0.04em;
-  border-bottom: 1px solid #969696;
+  border-bottom: 1.5px solid #4F9975;
   padding: 0 2px;
 }

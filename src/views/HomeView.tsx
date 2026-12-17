@@ -1,9 +1,11 @@
 /**
  * CoParenta by CobraTEK — Vista: HomeView (Ruta `/`)
- * Pantalla de inicio minimalista y despejada:
- *  - Hero centrado con logo oficial, título CoParenta, eslogan y saludo dinámico
- *  - 3 tarjetas principales sin botones redundantes
- *  - Apartado dinámico "Mis Documentos" (inicia vacío en 0 documentos)
+ * - Banner Hero unicolor (#4F9975) de alto contraste con el logo y título CoParenta con sombra
+ * - 3 tarjetas principales con contraste nítido:
+ *     1) Crear Documento (despliega en hover y clic las 3 plantillas)
+ *     2) Hacer Consulta Legal (abre el Asistente IA)
+ *     3) Mis Documentos (acceso directo a la Bóveda Cifrada y resumen de expedientes)
+ * - Apartado dinámico "Mis Documentos" debajo (arranca vacío en 0 documentos)
  */
 
 import React, { useState } from 'react';
@@ -13,7 +15,6 @@ import {
   ChevronDown,
   Edit3,
   FilePlus2,
-  FileSearch,
   FileText,
   FolderLock,
   Mail,
@@ -130,298 +131,311 @@ export const HomeView: React.FC<HomeViewProps> = ({
     navigate('/boveda');
   };
 
+  const docsCount = vaultController.documents.length;
+
   return (
-    <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-14" aria-label="Inicio CoParenta">
-      {/* HERO CENTRADO Y LIMPIO CON LOGO */}
-      <section className="mx-auto max-w-2xl text-center" aria-labelledby="hero-title">
-        <div className="mb-4 flex justify-center">
-          <CoParentaBrandMark className="h-16 w-16" />
-        </div>
-
-        <h1
-          id="hero-title"
-          className="font-title text-4xl font-extrabold tracking-tight text-brand-pine sm:text-5xl"
-        >
-          CoParenta
-        </h1>
-        <p className="mt-2 text-base font-medium tracking-wide text-brand-steel sm:text-lg">
-          Cuentas claras forjan familias
-        </p>
-
-        <p className="mt-6 text-lg font-semibold text-neutral-800 sm:text-xl">
-          Hola, <span className="text-brand-pine">{activeActor.name}</span>, ¿qué haremos hoy?
-        </p>
-      </section>
-
-      {/* 3 TARJETAS PRINCIPALES (SIN BARRA DUPLICADA) */}
-      <section aria-label="Acciones principales" className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
-        {/* CARD 1: CREAR DOCUMENTO (DESPLIEGA EN HOVER Y CLIC) */}
-        <article
-          onMouseEnter={() => setIsCreateMenuOpen(true)}
-          onMouseLeave={() => setIsCreateMenuOpen(false)}
-          className={`modular-card relative flex flex-col justify-between p-6 ${
-            isCreateMenuOpen ? 'border-brand-emerald shadow-md' : 'hover:border-brand-emerald'
-          }`}
-        >
-          <div>
-            <div className="flex items-center justify-between">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-brand-emerald/40 bg-brand-emerald/10 text-brand-pine">
-                <FilePlus2 className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsCreateMenuOpen((prev) => !prev)}
-                aria-expanded={isCreateMenuOpen}
-                aria-controls="create-doc-submenu"
-                className="inline-flex items-center gap-1 rounded-lg border border-brand-silver px-2.5 py-1 text-[11px] font-semibold text-brand-pine hover:border-brand-emerald"
-              >
-                Elegir
-                <ChevronDown
-                  className={`h-3.5 w-3.5 transition-transform duration-200 ${
-                    isCreateMenuOpen ? 'rotate-180' : ''
-                  }`}
-                  aria-hidden="true"
-                />
-              </button>
-            </div>
-
-            <h2 className="mt-4 font-title text-lg font-bold text-neutral-900">
-              Crear Documento
-            </h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-brand-steel">
-              Redacta acuerdos claros con cálculos automáticos, firma electrónica y resguardo en
-              tu bóveda.
-            </p>
+    <main className="pb-14" aria-label="Inicio CoParenta">
+      {/* BANNER UNICOLOR COBRATEK CON ALTO CONTRASTE Y TÍTULO CON SOMBRA */}
+      <section
+        aria-labelledby="hero-title"
+        className="bg-brand-pine px-4 pb-16 pt-10 text-center text-brand-white sm:px-6 sm:pb-20 sm:pt-12"
+      >
+        <div className="mx-auto max-w-3xl">
+          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-white p-2.5 shadow-lg">
+            <CoParentaBrandMark className="h-full w-full" />
           </div>
 
-          <div
-            id="create-doc-submenu"
-            className={`overflow-hidden transition-all duration-300 ${
-              isCreateMenuOpen ? 'mt-4 max-h-96 opacity-100' : 'max-h-0 opacity-0'
+          <h1
+            id="hero-title"
+            className="hero-title-shadow font-title text-4xl font-extrabold tracking-tight text-brand-white sm:text-5xl"
+          >
+            CoParenta
+          </h1>
+
+          <p className="mt-2.5 text-base font-medium tracking-wide text-white/90 sm:text-lg">
+            Cuentas claras forjan familias
+          </p>
+
+          <p className="mt-5 inline-block rounded-full border border-white/25 bg-white/10 px-5 py-2 text-sm font-semibold text-brand-white sm:text-base">
+            Hola, {activeActor.name}, ¿qué haremos hoy?
+          </p>
+        </div>
+      </section>
+
+      {/* CONTENIDO PRINCIPAL ELEVADO SOBRE EL BANNER PARA MÁXIMO CONTRASTE */}
+      <div className="mx-auto -mt-10 max-w-6xl px-4 sm:px-6">
+        {/* 3 TARJETAS PRINCIPALES: Crear Documento | Hacer Consulta Legal | Mis Documentos */}
+        <section
+          aria-label="Acciones principales"
+          className="grid grid-cols-1 gap-6 md:grid-cols-3"
+        >
+          {/* CARD 1: CREAR DOCUMENTO (DESPLIEGA EN HOVER Y CLIC) */}
+          <article
+            onMouseEnter={() => setIsCreateMenuOpen(true)}
+            onMouseLeave={() => setIsCreateMenuOpen(false)}
+            className={`modular-card relative flex flex-col justify-between p-6 shadow-md ${
+              isCreateMenuOpen
+                ? 'border-brand-pine ring-2 ring-brand-emerald/30'
+                : 'hover:border-brand-pine hover:shadow-lg'
             }`}
           >
-            <div className="space-y-2 border-t border-brand-silver pt-3.5">
-              {CREATE_DOC_OPTIONS.map((opt) => {
-                const Icon = opt.icon;
-                return (
-                  <Link
-                    key={opt.route}
-                    to={opt.route}
-                    className="group flex items-start gap-2.5 rounded-xl border border-brand-silver bg-brand-white p-2.5 transition hover:border-brand-emerald hover:bg-brand-mint/15"
-                  >
-                    <Icon
-                      className="mt-0.5 h-4 w-4 shrink-0 text-brand-emerald group-hover:text-brand-pine"
-                      aria-hidden="true"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-neutral-900 group-hover:text-brand-pine">
-                        {opt.title}
-                      </p>
-                      <p className="text-[11px] text-brand-steel">{opt.subtitle}</p>
-                    </div>
-                    <ArrowRight
-                      className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-steel group-hover:text-brand-pine"
-                      aria-hidden="true"
-                    />
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
+            <div>
+              <div className="flex items-center justify-between">
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-pine text-brand-white shadow-sm">
+                  <FilePlus2 className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsCreateMenuOpen((prev) => !prev)}
+                  aria-expanded={isCreateMenuOpen}
+                  aria-controls="create-doc-submenu"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#CBD5CF] bg-[#F2F6F4] px-2.5 py-1 text-xs font-semibold text-neutral-800 hover:border-brand-pine hover:text-brand-pine"
+                >
+                  Elegir
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                      isCreateMenuOpen ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
 
-          {!isCreateMenuOpen && (
-            <button
-              type="button"
-              onClick={() => setIsCreateMenuOpen(true)}
-              className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-brand-pine hover:text-brand-emerald"
+              <h2 className="mt-4 font-title text-lg font-bold text-neutral-900">
+                Crear Documento
+              </h2>
+              <p className="mt-1.5 text-xs leading-relaxed text-neutral-600">
+                Redacta acuerdos claros con cálculos automáticos, firma electrónica y resguardo en
+                tu bóveda.
+              </p>
+            </div>
+
+            <div
+              id="create-doc-submenu"
+              className={`overflow-hidden transition-all duration-300 ${
+                isCreateMenuOpen ? 'mt-4 max-h-96 opacity-100' : 'max-h-0 opacity-0'
+              }`}
             >
-              <span>Ver 3 plantillas</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          )}
-        </article>
-
-        {/* CARD 2: HACER CONSULTA LEGAL */}
-        <article className="modular-card flex flex-col justify-between p-6 hover:border-brand-emerald hover:shadow-md">
-          <div>
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-brand-emerald/40 bg-brand-emerald/10 text-brand-pine">
-              <MessageSquareText className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <h2 className="mt-4 font-title text-lg font-bold text-neutral-900">
-              Hacer Consulta Legal
-            </h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-brand-steel">
-              Conversa con nuestro asistente sobre manutención, viajes con menores o acuerdos de
-              patrimonio.
-            </p>
-          </div>
-          <Link
-            to="/asistente?modo=consulta"
-            className="mt-6 inline-flex items-center justify-between rounded-xl border border-brand-pine bg-brand-pine px-4 py-2.5 text-xs font-semibold text-brand-white transition hover:border-brand-emerald hover:bg-brand-emerald"
-          >
-            <span>Iniciar consulta</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </article>
-
-        {/* CARD 3: ANALIZAR DOCUMENTO */}
-        <article className="modular-card flex flex-col justify-between p-6 hover:border-brand-emerald hover:shadow-md">
-          <div>
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-brand-emerald/40 bg-brand-emerald/10 text-brand-pine">
-              <FileSearch className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <h2 className="mt-4 font-title text-lg font-bold text-neutral-900">
-              Analizar Documento
-            </h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-brand-steel">
-              Adjunta hasta 5 archivos para recibir una revisión guiada y recomendaciones claras.
-            </p>
-          </div>
-          <Link
-            to="/asistente?modo=analizar"
-            className="mt-6 inline-flex items-center justify-between rounded-xl border border-brand-silver bg-brand-white px-4 py-2.5 text-xs font-semibold text-brand-pine transition hover:border-brand-emerald hover:bg-brand-mint/20"
-          >
-            <span>Subir y analizar</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </article>
-      </section>
-
-      {/* APARTADO "MIS DOCUMENTOS" LIMPIO */}
-      <section aria-labelledby="my-documents-heading" className="mt-12">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2
-              id="my-documents-heading"
-              className="font-title text-lg font-bold text-brand-pine"
-            >
-              Mis Documentos
-            </h2>
-            <p className="text-xs text-brand-steel">
-              Tus borradores y documentos firmados guardados en bóveda
-            </p>
-          </div>
-        </div>
-
-        {vaultController.documents.length === 0 ? (
-          <div className="modular-card flex flex-col items-center justify-center px-6 py-12 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-silver bg-neutral-50 text-brand-emerald">
-              <FileText className="h-6 w-6" aria-hidden="true" />
-            </div>
-            <p className="mt-3.5 text-sm font-semibold text-neutral-800">
-              No tienes documentos registrados todavía
-            </p>
-            <p className="mt-1 max-w-md text-xs text-brand-steel">
-              Elige una plantilla en la tarjeta Crear Documento de arriba o revisa tus carpetas en
-              la bóveda cifrada.
-            </p>
-            <div className="mt-5">
-              <Link
-                to="/boveda"
-                className="inline-flex items-center gap-2 rounded-xl border border-brand-silver bg-brand-white px-4 py-2 text-xs font-semibold text-brand-pine transition hover:border-brand-emerald hover:bg-brand-mint/15"
-              >
-                <FolderLock className="h-4 w-4" aria-hidden="true" />
-                Ir a la Bóveda Cifrada
-              </Link>
-            </div>
-          </div>
-        ) : (
-          <div className="modular-card overflow-hidden">
-            <div className="divide-y divide-brand-silver">
-              {vaultController.documents.map((doc) => {
-                const isSigned = doc.status === 'Firmado';
-                const formattedDate = new Date(doc.created_at).toLocaleDateString('es-ES', {
-                  year: 'numeric',
-                  month: 'short',
-                  day: 'numeric',
-                });
-                return (
-                  <div
-                    key={doc.id}
-                    className="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <FileText
-                          className="h-4 w-4 shrink-0 text-brand-emerald"
-                          aria-hidden="true"
-                        />
-                        <p className="truncate text-sm font-bold text-neutral-900">
-                          {doc.file_name}
+              <div className="space-y-2 border-t border-[#CBD5CF] pt-3.5">
+                {CREATE_DOC_OPTIONS.map((opt) => {
+                  const Icon = opt.icon;
+                  return (
+                    <Link
+                      key={opt.route}
+                      to={opt.route}
+                      className="group flex items-start gap-2.5 rounded-xl border border-[#CBD5CF] bg-[#F7FAF8] p-2.5 transition hover:border-brand-pine hover:bg-brand-emerald/15"
+                    >
+                      <Icon
+                        className="mt-0.5 h-4 w-4 shrink-0 text-brand-pine"
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold text-neutral-900 group-hover:text-brand-pine">
+                          {opt.title}
                         </p>
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                            isSigned
-                              ? 'bg-brand-emerald/15 text-brand-pine'
-                              : 'border border-brand-silver bg-neutral-50 text-brand-steel'
-                          }`}
-                        >
-                          {isSigned ? 'Firmado' : 'Borrador'}
-                        </span>
+                        <p className="text-[11px] text-neutral-600">{opt.subtitle}</p>
                       </div>
-                      <p className="mt-1 text-xs text-brand-steel">
-                        Bóveda: <strong className="text-neutral-700">{doc.vault}</strong> /{' '}
-                        {doc.folder} · {formattedDate} · {doc.version}
-                      </p>
-                    </div>
+                      <ArrowRight
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-pine"
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                      {!isSigned && activeActor.canSignDocuments && (
-                        <button
-                          type="button"
-                          onClick={() => handleOpenSign(doc)}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-pine px-3 py-1.5 text-xs font-semibold text-brand-white transition hover:bg-brand-emerald"
-                        >
-                          <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
-                          Firmar ahora
-                        </button>
-                      )}
+            {!isCreateMenuOpen && (
+              <button
+                type="button"
+                onClick={() => setIsCreateMenuOpen(true)}
+                className="mt-6 inline-flex items-center justify-between rounded-xl bg-brand-pine px-4 py-2.5 text-xs font-semibold text-brand-white transition hover:bg-[#3B7A5B]"
+              >
+                <span>Elegir plantilla</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </article>
 
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEmailForDoc(doc)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-brand-silver bg-brand-white px-3 py-1.5 text-xs font-semibold text-neutral-800 hover:border-brand-emerald hover:text-brand-pine"
-                      >
-                        <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                        Enviar correo
-                      </button>
+          {/* CARD 2: HACER CONSULTA LEGAL */}
+          <article className="modular-card flex flex-col justify-between p-6 shadow-md hover:border-brand-pine hover:shadow-lg">
+            <div>
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-pine text-brand-white shadow-sm">
+                <MessageSquareText className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <h2 className="mt-4 font-title text-lg font-bold text-neutral-900">
+                Hacer Consulta Legal
+              </h2>
+              <p className="mt-1.5 text-xs leading-relaxed text-neutral-600">
+                Conversa con nuestro asistente sobre manutención, viajes con menores o acuerdos de
+                patrimonio.
+              </p>
+            </div>
+            <Link
+              to="/asistente"
+              className="mt-6 inline-flex items-center justify-between rounded-xl bg-brand-pine px-4 py-2.5 text-xs font-semibold text-brand-white transition hover:bg-[#3B7A5B]"
+            >
+              <span>Iniciar consulta</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </article>
 
-                      <button
-                        type="button"
-                        onClick={() => handleOpenShare(doc)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-brand-silver bg-brand-white px-3 py-1.5 text-xs font-semibold text-neutral-800 hover:border-brand-emerald hover:text-brand-pine"
-                      >
-                        <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        Compartir
-                      </button>
+          {/* CARD 3: MIS DOCUMENTOS (INTERCAMBIADA POR ANALIZAR DOCUMENTO) */}
+          <article className="modular-card flex flex-col justify-between p-6 shadow-md hover:border-brand-pine hover:shadow-lg">
+            <div>
+              <div className="flex items-center justify-between">
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-pine text-brand-white shadow-sm">
+                  <FolderLock className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <span className="rounded-full bg-[#E8F3ED] px-2.5 py-1 text-[11px] font-bold text-brand-pine">
+                  {docsCount} {docsCount === 1 ? 'documento' : 'documentos'}
+                </span>
+              </div>
+              <h2 className="mt-4 font-title text-lg font-bold text-neutral-900">
+                Mis Documentos
+              </h2>
+              <p className="mt-1.5 text-xs leading-relaxed text-neutral-600">
+                Accede a tu bóveda cifrada, organiza tus expedientes por carpetas y gestiona
+                enlaces compartidos.
+              </p>
+            </div>
+            <Link
+              to="/boveda"
+              className="mt-6 inline-flex items-center justify-between rounded-xl bg-brand-pine px-4 py-2.5 text-xs font-semibold text-brand-white transition hover:bg-[#3B7A5B]"
+            >
+              <span>Abrir Bóveda Cifrada</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </article>
+        </section>
 
-                      {activeActor.canEditDocuments && (
-                        <button
-                          type="button"
-                          onClick={() => handleEditDocument(doc)}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-brand-silver bg-brand-white px-3 py-1.5 text-xs font-semibold text-neutral-800 hover:border-brand-emerald hover:text-brand-pine"
-                        >
-                          <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
-                          Editar
-                        </button>
-                      )}
-
-                      <button
-                        type="button"
-                        onClick={() => handleViewInVault(doc)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-brand-emerald/50 bg-brand-emerald/10 px-3 py-1.5 text-xs font-semibold text-brand-pine hover:bg-brand-mint/30"
-                      >
-                        <FolderLock className="h-3.5 w-3.5" aria-hidden="true" />
-                        Ver en Bóveda
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
+        {/* LISTADO DINÁMICO DE MIS DOCUMENTOS */}
+        <section aria-labelledby="my-documents-heading" className="mt-10">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h2
+                id="my-documents-heading"
+                className="font-title text-lg font-bold text-neutral-900"
+              >
+                Mis Documentos Recientes
+              </h2>
+              <p className="text-xs text-neutral-600">
+                Borradores y documentos firmados sincronizados con tus bóvedas
+              </p>
             </div>
           </div>
-        )}
-      </section>
+
+          {vaultController.documents.length === 0 ? (
+            <div className="modular-card flex flex-col items-center justify-center px-6 py-10 text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E8F3ED] text-brand-pine">
+                <FileText className="h-6 w-6" aria-hidden="true" />
+              </div>
+              <p className="mt-3 text-sm font-bold text-neutral-900">
+                No tienes documentos registrados todavía
+              </p>
+              <p className="mt-1 max-w-md text-xs text-neutral-600">
+                Cuando crees, guardes o firmes un documento aparecerá listado aquí con acceso
+                rápido para firmarlo, compartirlo o enviarlo por correo.
+              </p>
+            </div>
+          ) : (
+            <div className="modular-card overflow-hidden shadow-md">
+              <div className="divide-y divide-[#CBD5CF]">
+                {vaultController.documents.map((doc) => {
+                  const isSigned = doc.status === 'Firmado';
+                  const formattedDate = new Date(doc.created_at).toLocaleDateString('es-ES', {
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric',
+                  });
+                  return (
+                    <div
+                      key={doc.id}
+                      className="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <FileText
+                            className="h-4 w-4 shrink-0 text-brand-pine"
+                            aria-hidden="true"
+                          />
+                          <p className="truncate text-sm font-bold text-neutral-900">
+                            {doc.file_name}
+                          </p>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                              isSigned
+                                ? 'bg-brand-pine text-brand-white'
+                                : 'border border-[#CBD5CF] bg-[#F2F6F4] text-neutral-700'
+                            }`}
+                          >
+                            {isSigned ? 'Firmado' : 'Borrador'}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-neutral-600">
+                          Bóveda: <strong className="text-neutral-900">{doc.vault}</strong> /{' '}
+                          {doc.folder} · {formattedDate} · {doc.version}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {!isSigned && activeActor.canSignDocuments && (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenSign(doc)}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-pine px-3 py-1.5 text-xs font-semibold text-brand-white transition hover:bg-[#3B7A5B]"
+                          >
+                            <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
+                            Firmar ahora
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEmailForDoc(doc)}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBD5CF] bg-[#F7FAF8] px-3 py-1.5 text-xs font-semibold text-neutral-800 hover:border-brand-pine hover:text-brand-pine"
+                        >
+                          <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                          Enviar correo
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleOpenShare(doc)}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBD5CF] bg-[#F7FAF8] px-3 py-1.5 text-xs font-semibold text-neutral-800 hover:border-brand-pine hover:text-brand-pine"
+                        >
+                          <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          Compartir
+                        </button>
+
+                        {activeActor.canEditDocuments && (
+                          <button
+                            type="button"
+                            onClick={() => handleEditDocument(doc)}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBD5CF] bg-[#F7FAF8] px-3 py-1.5 text-xs font-semibold text-neutral-800 hover:border-brand-pine hover:text-brand-pine"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+                            Editar
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => handleViewInVault(doc)}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-brand-pine bg-[#E8F3ED] px-3 py-1.5 text-xs font-semibold text-brand-pine hover:bg-brand-pine hover:text-brand-white"
+                        >
+                          <FolderLock className="h-3.5 w-3.5" aria-hidden="true" />
+                          Ver en Bóveda
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
 
       <SignatureModal
         isOpen={signature.isSignatureModalOpen}
