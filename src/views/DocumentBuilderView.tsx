@@ -26,6 +26,7 @@ import {
   Mail,
   Paperclip,
   PenTool,
+  Plus,
   RotateCcw,
   ShieldCheck,
   Sparkles,
@@ -455,28 +456,8 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
           </div>
         )}
 
-        {/* BARRA DE PROGRESO MINIMALISTA (mientras se llena) O BARRA DE ACCIONES (al finalizar) */}
-        {!editor.isCompleted ? (
-          <div className="mb-5 flex items-center gap-3 rounded-2xl border border-brand-silver bg-brand-white px-4 py-3 shadow-sm">
-            <span className="shrink-0 text-xs font-semibold text-brand-steel">Progreso</span>
-            <div
-              role="progressbar"
-              aria-label="Progreso del documento"
-              aria-valuenow={progressPercent}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              className="h-2 flex-1 overflow-hidden rounded-full bg-brand-surface"
-            >
-              <div
-                className="h-full rounded-full bg-brand-pine transition-all duration-300"
-                style={{ width: `${progressPercent}%` }}
-              />
-            </div>
-            <span className="shrink-0 rounded-full bg-brand-tint px-2.5 py-0.5 font-mono text-xs font-bold text-brand-pine">
-              {progressPercent}%
-            </span>
-          </div>
-        ) : (
+        {/* BARRA DE ACCIONES (solo cuando el cuestionario está finalizado) */}
+        {editor.isCompleted && (
           <div className="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-brand-emerald bg-brand-white p-3.5 shadow-sm">
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -591,85 +572,109 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
           >
             {editor.isCompleted ? (
               <div className="modular-card space-y-4 p-6">
-                <div className="flex items-start gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-pine text-brand-white shadow-sm">
-                    <FileCheck2 className="h-5 w-5" aria-hidden="true" />
+                <div className="space-y-2.5 border-b border-brand-silver pb-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-pine text-brand-white shadow-sm">
+                        <FileCheck2 className="h-5 w-5" aria-hidden="true" />
+                      </div>
+                      <h2 className="font-title text-base font-bold text-neutral-900">
+                        Cuestionario completado
+                      </h2>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-brand-pine px-3 py-1 font-mono text-sm font-extrabold text-brand-white shadow-sm">
+                      100%
+                    </span>
                   </div>
-                  <div>
-                    <h2 className="font-title text-base font-bold text-neutral-900">
-                      Cuestionario completado
-                    </h2>
-                    <p className="mt-1 text-xs leading-relaxed text-brand-steel">
-                      Documento listo para edición avanzada, descarga, firma o resguardo en bóveda.
-                    </p>
+                  <div
+                    role="progressbar"
+                    aria-label="Progreso del cuestionario"
+                    aria-valuenow={100}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    className="h-2.5 w-full overflow-hidden rounded-full bg-brand-surface"
+                  >
+                    <div className="h-full w-full rounded-full bg-brand-pine" />
                   </div>
                 </div>
 
                 {editor.activeTemplateType === 'manutencion' &&
                   editor.childSupportCalc.hasIncomeData && (
-                    <div className="rounded-xl border border-brand-emerald/40 bg-brand-tint p-4 text-xs">
-                      <p className="font-bold text-brand-pine">Resumen de cuota calculada</p>
-                      <div className="mt-2 space-y-1.5 text-neutral-800">
-                        <p>
-                          Presupuesto mensual consolidado:{' '}
-                          <strong>
+                    <div className="space-y-3">
+                      <div className="rounded-xl bg-brand-pine p-4 text-brand-white shadow-sm">
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-white/85">
+                          Cuota proporcional mensual · Obligado (
+                          {editor.childSupportCalc.obligatedSharePercent.toFixed(2)}%)
+                        </p>
+                        <p className="mt-1 font-title text-2xl font-extrabold tracking-tight text-brand-white sm:text-3xl">
+                          {formatMonetaryAmount(
+                            editor.childSupportCalc.obligatedMonthlyQuota,
+                            editor.childSupportForm.currency
+                          )}{' '}
+                          <span className="text-base font-semibold text-white/90">/ mes</span>
+                        </p>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-brand-silver bg-brand-soft p-3 text-xs text-neutral-800">
+                        <div>
+                          <span className="block text-[11px] text-brand-steel">
+                            Presupuesto consolidado
+                          </span>
+                          <strong className="text-sm">
                             {formatMonetaryAmount(
                               editor.childSupportCalc.totalMonthlyNeed,
                               editor.childSupportForm.currency
                             )}
                           </strong>
-                        </p>
-                        <p>
-                          Cuota proporcional ({editor.childSupportCalc.obligatedSharePercent.toFixed(2)}
-                          %):{' '}
-                          <strong className="text-brand-pine">
-                            {formatMonetaryAmount(
-                              editor.childSupportCalc.obligatedMonthlyQuota,
-                              editor.childSupportForm.currency
-                            )}
-                            /mes
+                        </div>
+                        <div>
+                          <span className="block text-[11px] text-brand-steel">
+                            Comprobantes adjuntos
+                          </span>
+                          <strong className="text-sm">
+                            {editor.childSupportForm.proofAttachments.length}
                           </strong>
-                        </p>
-                        <p>
-                          Comprobantes adjuntos:{' '}
-                          <strong>{editor.childSupportForm.proofAttachments.length}</strong>
-                        </p>
+                        </div>
                       </div>
                     </div>
                   )}
 
                 {editor.activeTemplateType === 'distribucion-bienes' &&
                   editor.assetDistributionCalc.hasValues && (
-                    <div className="rounded-xl border border-brand-emerald/40 bg-brand-tint p-4 text-xs">
-                      <p className="font-bold text-brand-pine">Resumen patrimonial neto</p>
-                      <div className="mt-2 space-y-1.5 text-neutral-800">
-                        <p>
-                          Patrimonio neto común:{' '}
-                          <strong>
-                            {formatMonetaryAmount(
-                              editor.assetDistributionCalc.netCommonEquity,
-                              editor.assetDistributionForm.currency
-                            )}
-                          </strong>
+                    <div className="space-y-3">
+                      <div className="rounded-xl bg-brand-pine p-4 text-brand-white shadow-sm">
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-white/85">
+                          Patrimonio neto común repartible
                         </p>
-                        <p>
-                          Parte A ({editor.assetDistributionCalc.partyASharePercent.toFixed(2)}%):{' '}
-                          <strong>
+                        <p className="mt-1 font-title text-2xl font-extrabold tracking-tight text-brand-white sm:text-3xl">
+                          {formatMonetaryAmount(
+                            editor.assetDistributionCalc.netCommonEquity,
+                            editor.assetDistributionForm.currency
+                          )}
+                        </p>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-brand-silver bg-brand-soft p-3 text-xs text-neutral-800">
+                        <div>
+                          <span className="block text-[11px] text-brand-steel">
+                            Parte A ({editor.assetDistributionCalc.partyASharePercent.toFixed(2)}%)
+                          </span>
+                          <strong className="text-sm">
                             {formatMonetaryAmount(
                               editor.assetDistributionCalc.partyAAmount,
                               editor.assetDistributionForm.currency
                             )}
                           </strong>
-                        </p>
-                        <p>
-                          Parte B ({editor.assetDistributionCalc.partyBSharePercent.toFixed(2)}%):{' '}
-                          <strong>
+                        </div>
+                        <div>
+                          <span className="block text-[11px] text-brand-steel">
+                            Parte B ({editor.assetDistributionCalc.partyBSharePercent.toFixed(2)}%)
+                          </span>
+                          <strong className="text-sm">
                             {formatMonetaryAmount(
                               editor.assetDistributionCalc.partyBAmount,
                               editor.assetDistributionForm.currency
                             )}
                           </strong>
-                        </p>
+                        </div>
                       </div>
                     </div>
                   )}
@@ -687,26 +692,27 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
               </div>
             ) : (
               <div className="modular-card space-y-5 p-5">
-                <div className="flex items-center justify-between gap-2 border-b border-brand-silver pb-3.5">
-                  <h2 className="font-title text-base font-bold text-neutral-900">
-                    {editor.stepTitles[editor.currentStep - 1]}
-                  </h2>
-                  <div className="flex items-center gap-1.5" aria-hidden="true">
-                    {editor.stepTitles.map((_, idx) => {
-                      const sectionNum = idx + 1;
-                      return (
-                        <span
-                          key={sectionNum}
-                          className={`h-2 w-4 rounded-full transition ${
-                            sectionNum < editor.currentStep
-                              ? 'bg-brand-emerald'
-                              : sectionNum === editor.currentStep
-                                ? 'bg-brand-pine'
-                                : 'bg-brand-silver/70'
-                          }`}
-                        />
-                      );
-                    })}
+                <div className="space-y-3 border-b border-brand-silver pb-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <h2 className="font-title text-base font-bold text-neutral-900">
+                      {editor.stepTitles[editor.currentStep - 1]}
+                    </h2>
+                    <span className="shrink-0 rounded-full border border-brand-pine/30 bg-brand-tint px-3 py-1 font-mono text-sm font-extrabold text-brand-pine">
+                      {progressPercent}%
+                    </span>
+                  </div>
+                  <div
+                    role="progressbar"
+                    aria-label="Progreso del cuestionario"
+                    aria-valuenow={progressPercent}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    className="h-2.5 w-full overflow-hidden rounded-full bg-brand-surface"
+                  >
+                    <div
+                      className="h-full rounded-full bg-brand-pine transition-all duration-300"
+                      style={{ width: `${progressPercent}%` }}
+                    />
                   </div>
                 </div>
 
@@ -1019,6 +1025,113 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                           </div>
                         </div>
 
+                        {/* Otros gastos mensuales del menor */}
+                        <div className="rounded-xl border border-brand-silver bg-brand-soft p-3.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <p className="text-xs font-bold text-neutral-900">
+                                Otros gastos del menor (opcional)
+                              </p>
+                              <p className="text-[11px] text-brand-steel">
+                                Agrega transporte escolar, actividades, terapias u otros rubros
+                                mensuales.
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={editor.addExtraExpense}
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-brand-pine bg-brand-white px-3 py-1.5 text-xs font-semibold text-brand-pine transition hover:bg-brand-tint"
+                            >
+                              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                              Agregar gasto
+                            </button>
+                          </div>
+
+                          {editor.childSupportForm.extraExpenses.length > 0 && (
+                            <div className="mt-3 space-y-2.5">
+                              {editor.childSupportForm.extraExpenses.map((expense, idx) => {
+                                const missingLabel =
+                                  Boolean(expense.amount.trim()) && !expense.label.trim();
+                                const missingAmount =
+                                  Boolean(expense.label.trim()) && !expense.amount.trim();
+                                return (
+                                  <div
+                                    key={expense.id}
+                                    className="grid grid-cols-1 items-start gap-2.5 rounded-xl border border-brand-silver bg-brand-white p-2.5 sm:grid-cols-[1fr_1fr_auto]"
+                                  >
+                                    <div>
+                                      <label
+                                        htmlFor={`cs-extra-label-${idx}`}
+                                        className="mb-1 block text-[11px] font-semibold text-neutral-800"
+                                      >
+                                        Concepto del gasto *
+                                      </label>
+                                      <input
+                                        id={`cs-extra-label-${idx}`}
+                                        type="text"
+                                        aria-invalid={missingLabel}
+                                        aria-describedby={
+                                          missingLabel ? `cs-extra-label-err-${idx}` : undefined
+                                        }
+                                        value={expense.label}
+                                        onChange={(e) =>
+                                          editor.updateExtraExpense(expense.id, {
+                                            label: e.target.value,
+                                          })
+                                        }
+                                        className={inputClasses(missingLabel)}
+                                      />
+                                      {missingLabel && (
+                                        <p
+                                          id={`cs-extra-label-err-${idx}`}
+                                          role="alert"
+                                          className="mt-1 text-[11px] font-medium text-rose-700"
+                                        >
+                                          Indica el nombre del gasto.
+                                        </p>
+                                      )}
+                                    </div>
+
+                                    <div>
+                                      <label
+                                        htmlFor={`cs-extra-amount-${idx}`}
+                                        className="mb-1 block text-[11px] font-semibold text-neutral-800"
+                                      >
+                                        Monto mensual *
+                                      </label>
+                                      <CurrencyInput
+                                        id={`cs-extra-amount-${idx}`}
+                                        value={expense.amount}
+                                        currency={editor.childSupportForm.currency}
+                                        onChange={(val) =>
+                                          editor.updateExtraExpense(expense.id, { amount: val })
+                                        }
+                                      />
+                                      {missingAmount && (
+                                        <p
+                                          role="alert"
+                                          className="mt-1 text-[11px] font-medium text-rose-700"
+                                        >
+                                          Ingresa el monto mensual de este gasto.
+                                        </p>
+                                      )}
+                                    </div>
+
+                                    <button
+                                      type="button"
+                                      onClick={() => editor.removeExtraExpense(expense.id)}
+                                      aria-label={`Eliminar gasto ${expense.label || idx + 1}`}
+                                      className="mt-5 inline-flex h-9 w-9 items-center justify-center rounded-xl border border-brand-silver text-brand-steel transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700"
+                                    >
+                                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                    </button>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+
                         <div className="rounded-xl border border-brand-silver bg-brand-soft p-3.5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div>
@@ -1097,46 +1210,66 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                           )}
                         </div>
 
-                        <div className="rounded-xl border border-brand-emerald/40 bg-brand-tint p-3.5 text-xs">
-                          <p className="font-bold text-brand-pine">
+                        <div className="space-y-3 rounded-2xl border border-brand-emerald/50 bg-brand-tint p-4">
+                          <p className="text-xs font-bold uppercase tracking-wider text-brand-pine">
                             Cálculo Proporcional en Tiempo Real
                           </p>
                           {editor.childSupportCalc.hasIncomeData ? (
-                            <div className="mt-2 grid grid-cols-2 gap-2 text-neutral-800">
-                              <div>
-                                <span className="text-brand-steel">Ingreso combinado:</span>{' '}
-                                <strong>
-                                  {formatMonetaryAmount(
-                                    editor.childSupportCalc.totalIncome,
-                                    editor.childSupportForm.currency
-                                  )}
-                                </strong>
+                            <>
+                              <div className="grid grid-cols-2 gap-2.5 text-xs text-neutral-800">
+                                <div className="rounded-xl border border-brand-silver bg-brand-white px-3 py-2.5">
+                                  <span className="block text-[11px] text-brand-steel">
+                                    Ingreso combinado
+                                  </span>
+                                  <strong className="mt-0.5 block text-sm font-bold text-neutral-900">
+                                    {formatMonetaryAmount(
+                                      editor.childSupportCalc.totalIncome,
+                                      editor.childSupportForm.currency
+                                    )}
+                                  </strong>
+                                </div>
+                                <div className="rounded-xl border border-brand-silver bg-brand-white px-3 py-2.5">
+                                  <span className="block text-[11px] text-brand-steel">
+                                    Presupuesto mensual
+                                  </span>
+                                  <strong className="mt-0.5 block text-sm font-bold text-neutral-900">
+                                    {formatMonetaryAmount(
+                                      editor.childSupportCalc.totalMonthlyNeed,
+                                      editor.childSupportForm.currency
+                                    )}
+                                  </strong>
+                                </div>
                               </div>
-                              <div>
-                                <span className="text-brand-steel">Presupuesto mensual:</span>{' '}
-                                <strong>
-                                  {formatMonetaryAmount(
-                                    editor.childSupportCalc.totalMonthlyNeed,
-                                    editor.childSupportForm.currency
-                                  )}
-                                </strong>
-                              </div>
-                              <div className="col-span-2">
-                                <span className="text-brand-steel">
-                                  Cuota proporcional Obligado (
-                                  {editor.childSupportCalc.obligatedSharePercent.toFixed(2)}%):
-                                </span>{' '}
-                                <strong className="text-brand-pine">
+
+                              <div className="rounded-xl bg-brand-pine px-4 py-4 text-brand-white shadow-sm">
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-white/90">
+                                  Cuota proporcional mensual · Obligado (
+                                  {editor.childSupportCalc.obligatedSharePercent.toFixed(2)}%)
+                                </p>
+                                <p className="mt-1 font-title text-2xl font-extrabold tracking-tight text-brand-white sm:text-3xl">
                                   {formatMonetaryAmount(
                                     editor.childSupportCalc.obligatedMonthlyQuota,
                                     editor.childSupportForm.currency
-                                  )}
-                                  /mes
-                                </strong>
+                                  )}{' '}
+                                  <span className="text-base font-semibold text-white/90">
+                                    / mes
+                                  </span>
+                                </p>
+                                <p className="mt-1.5 text-xs text-white/85">
+                                  Aporte proporcional Custodio (
+                                  {editor.childSupportCalc.custodialSharePercent.toFixed(2)}%):{' '}
+                                  <strong className="text-brand-white">
+                                    {formatMonetaryAmount(
+                                      editor.childSupportCalc.custodialMonthlyQuota,
+                                      editor.childSupportForm.currency
+                                    )}
+                                    /mes
+                                  </strong>
+                                </p>
                               </div>
-                            </div>
+                            </>
                           ) : (
-                            <p className="mt-1 text-brand-steel">
+                            <p className="text-xs text-brand-steel">
                               Ingresa los ingresos mensuales para visualizar la cuota proporcional.
                             </p>
                           )}
@@ -1933,42 +2066,69 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                           </div>
                         </div>
 
-                        <div className="rounded-xl border border-brand-emerald/40 bg-brand-tint p-3.5 text-xs">
-                          <p className="font-bold text-brand-pine">
+                        <div className="space-y-3 rounded-2xl border border-brand-emerald/50 bg-brand-tint p-4">
+                          <p className="text-xs font-bold uppercase tracking-wider text-brand-pine">
                             Balance de Patrimonio Neto Común
                           </p>
                           {editor.assetDistributionCalc.hasValues ? (
-                            <div className="mt-2 grid grid-cols-2 gap-2 text-neutral-800">
-                              <div>
-                                <span className="text-brand-steel">Activos:</span>{' '}
-                                <strong>
-                                  {formatMonetaryAmount(
-                                    editor.assetDistributionCalc.totalAssets,
-                                    editor.assetDistributionForm.currency
-                                  )}
-                                </strong>
+                            <>
+                              <div className="grid grid-cols-2 gap-2.5 text-xs text-neutral-800">
+                                <div className="rounded-xl border border-brand-silver bg-brand-white px-3 py-2.5">
+                                  <span className="block text-[11px] text-brand-steel">
+                                    Total activos
+                                  </span>
+                                  <strong className="mt-0.5 block text-sm font-bold text-neutral-900">
+                                    {formatMonetaryAmount(
+                                      editor.assetDistributionCalc.totalAssets,
+                                      editor.assetDistributionForm.currency
+                                    )}
+                                  </strong>
+                                </div>
+                                <div className="rounded-xl border border-brand-silver bg-brand-white px-3 py-2.5">
+                                  <span className="block text-[11px] text-brand-steel">
+                                    Total pasivos
+                                  </span>
+                                  <strong className="mt-0.5 block text-sm font-bold text-neutral-900">
+                                    {formatMonetaryAmount(
+                                      editor.assetDistributionCalc.totalLiabilities,
+                                      editor.assetDistributionForm.currency
+                                    )}
+                                  </strong>
+                                </div>
                               </div>
-                              <div>
-                                <span className="text-brand-steel">Pasivos:</span>{' '}
-                                <strong>
-                                  {formatMonetaryAmount(
-                                    editor.assetDistributionCalc.totalLiabilities,
-                                    editor.assetDistributionForm.currency
-                                  )}
-                                </strong>
-                              </div>
-                              <div className="col-span-2">
-                                <span className="text-brand-steel">Patrimonio neto:</span>{' '}
-                                <strong className="text-brand-pine">
+
+                              <div className="rounded-xl bg-brand-pine px-4 py-4 text-brand-white shadow-sm">
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-white/90">
+                                  Patrimonio neto común repartible
+                                </p>
+                                <p className="mt-1 font-title text-2xl font-extrabold tracking-tight text-brand-white sm:text-3xl">
                                   {formatMonetaryAmount(
                                     editor.assetDistributionCalc.netCommonEquity,
                                     editor.assetDistributionForm.currency
                                   )}
-                                </strong>
+                                </p>
+                                <p className="mt-1.5 text-xs text-white/85">
+                                  Parte A (
+                                  {editor.assetDistributionCalc.partyASharePercent.toFixed(2)}%):{' '}
+                                  <strong className="text-brand-white">
+                                    {formatMonetaryAmount(
+                                      editor.assetDistributionCalc.partyAAmount,
+                                      editor.assetDistributionForm.currency
+                                    )}
+                                  </strong>{' '}
+                                  · Parte B (
+                                  {editor.assetDistributionCalc.partyBSharePercent.toFixed(2)}%):{' '}
+                                  <strong className="text-brand-white">
+                                    {formatMonetaryAmount(
+                                      editor.assetDistributionCalc.partyBAmount,
+                                      editor.assetDistributionForm.currency
+                                    )}
+                                  </strong>
+                                </p>
                               </div>
-                            </div>
+                            </>
                           ) : (
-                            <p className="mt-1 text-brand-steel">
+                            <p className="text-xs text-brand-steel">
                               Ingresa los montos de activos y pasivos para calcular el balance neto.
                             </p>
                           )}

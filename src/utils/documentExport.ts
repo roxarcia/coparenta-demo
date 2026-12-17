@@ -108,9 +108,15 @@ export function calculateChildSupport(data: ChildSupportFormData): ChildSupportC
       ? 860
       : Math.max(300, Math.round(totalIncome * 0.16226));
 
+  const extraExpensesTotal = (Array.isArray(data.extraExpenses) ? data.extraExpenses : []).reduce(
+    (sum, item) => sum + Math.max(0, Number(item.amount) || 0),
+    0
+  );
+
   const extraordinaryExpenses =
     Math.max(0, Number(data.schoolExpense) || 0) +
-    Math.max(0, Number(data.healthInsuranceExpense) || 0);
+    Math.max(0, Number(data.healthInsuranceExpense) || 0) +
+    extraExpensesTotal;
 
   const totalMonthlyNeed = baseObligation + extraordinaryExpenses;
 
@@ -128,6 +134,7 @@ export function calculateChildSupport(data: ChildSupportFormData): ChildSupportC
     custodialSharePercent,
     obligatedSharePercent,
     baseObligation,
+    extraExpensesTotal,
     extraordinaryExpenses,
     totalMonthlyNeed,
     obligatedMonthlyQuota,
@@ -216,6 +223,14 @@ export function generateChildSupportDocumentHtml(
           .join('')}</ul>`
       : `<p><em>Pendiente de adjuntar comprobantes de respaldo.</em></p>`;
 
+  const extraExpensesHtml = (Array.isArray(form.extraExpenses) ? form.extraExpenses : [])
+    .filter((item) => item.label.trim() || item.amount.trim())
+    .map(
+      (item) =>
+        `<li>${fieldOrBlank(item.label)}: <strong>${currencyOrBlank(item.amount, currency)}</strong>.</li>`
+    )
+    .join('');
+
   const additionalHtml = form.additionalAgreements.trim()
     ? form.additionalAgreements
         .split('\n')
@@ -262,6 +277,7 @@ export function generateChildSupportDocumentHtml(
         }</strong>.</li>
         <li>Escolaridad / colegiatura mensual: <strong>${currencyOrBlank(form.schoolExpense, currency)}</strong>.</li>
         <li>Seguro médico infantil: <strong>${currencyOrBlank(form.healthInsuranceExpense, currency)}</strong>.</li>
+        ${extraExpensesHtml}
         <li><strong>Presupuesto mensual consolidado:</strong> <strong>${
           calc.hasIncomeData || calc.extraordinaryExpenses > 0
             ? `${formatMonetaryAmount(calc.totalMonthlyNeed, currency)}/mes`

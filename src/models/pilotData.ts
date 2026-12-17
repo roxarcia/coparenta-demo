@@ -131,6 +131,7 @@ export const EMPTY_CHILD_SUPPORT_FORM: ChildSupportFormData = {
   minorDocumentId: '',
   schoolExpense: '',
   healthInsuranceExpense: '',
+  extraExpenses: [],
   jurisdiction: '',
   paymentDayOfMonth: '',
   paymentMethod: '',

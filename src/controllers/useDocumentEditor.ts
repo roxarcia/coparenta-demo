@@ -14,6 +14,7 @@ import {
 } from '../models/pilotData';
 import {
   AssetDistributionFormData,
+  ChildExpenseItem,
   ChildSupportFormData,
   DocumentItem,
   LegalTemplate,
@@ -121,6 +122,9 @@ export function useDocumentEditor(
         setChildSupportForm({
           ...EMPTY_CHILD_SUPPORT_FORM,
           ...(data as Partial<ChildSupportFormData>),
+          extraExpenses: Array.isArray((data as Partial<ChildSupportFormData>).extraExpenses)
+            ? ((data as Partial<ChildSupportFormData>).extraExpenses as ChildExpenseItem[])
+            : [],
           proofAttachments: Array.isArray((data as Partial<ChildSupportFormData>).proofAttachments)
             ? ((data as Partial<ChildSupportFormData>).proofAttachments as ProofAttachment[])
             : [],
@@ -207,67 +211,11 @@ export function useDocumentEditor(
     return assetDistributionForm as unknown as Record<string, unknown>;
   }, [activeTemplateType, assetDistributionForm, childSupportForm, travelAuthForm]);
 
+  // El progreso avanza únicamente al completar y pasar cada sección con "Continuar" / "Finalizar"
   const completionProgress = useMemo(() => {
     if (isCompleted) return 100;
-    if (activeTemplateType === 'manutencion') {
-      const checks = [
-        Boolean(childSupportForm.custodialParentName.trim()),
-        Boolean(childSupportForm.custodialParentId.trim()),
-        Boolean(childSupportForm.jurisdiction.trim()),
-        Boolean(childSupportForm.obligatedParentName.trim()),
-        Boolean(childSupportForm.obligatedParentId.trim()),
-        Boolean(childSupportForm.minorName.trim()),
-        Boolean(childSupportForm.minorAge.trim()) &&
-          !validateIntegerRange(childSupportForm.minorAge, 0, 25, 'La edad'),
-        Boolean(childSupportForm.custodialParentIncome.trim()) &&
-          !validateCurrencyValue(childSupportForm.custodialParentIncome),
-        Boolean(childSupportForm.obligatedParentIncome.trim()) &&
-          !validateCurrencyValue(childSupportForm.obligatedParentIncome),
-        childSupportForm.proofAttachments.length > 0,
-        Boolean(childSupportForm.paymentDayOfMonth.trim()) &&
-          !validateIntegerRange(childSupportForm.paymentDayOfMonth, 1, 28, 'El día de pago'),
-        Boolean(childSupportForm.paymentMethod.trim()),
-      ];
-      return Math.min(95, Math.round((checks.filter(Boolean).length / checks.length) * 100));
-    }
-    if (activeTemplateType === 'permiso-viaje') {
-      const checks = [
-        Boolean(travelAuthForm.authorizingParentName.trim()),
-        Boolean(travelAuthForm.authorizingParentId.trim()),
-        Boolean(travelAuthForm.minorName.trim()),
-        Boolean(travelAuthForm.minorDocumentId.trim()),
-        Boolean(travelAuthForm.travelingCompanionName.trim()),
-        Boolean(travelAuthForm.companionRelation.trim()),
-        Boolean(travelAuthForm.companionDocumentId.trim()),
-        Boolean(travelAuthForm.destinationCountryCity.trim()),
-        Boolean(travelAuthForm.departureDate.trim()),
-        Boolean(travelAuthForm.returnDate.trim()) &&
-          (!travelAuthForm.departureDate || travelAuthForm.returnDate >= travelAuthForm.departureDate),
-        Boolean(travelAuthForm.emergencyPhone.trim()) &&
-          !validatePhoneValue(travelAuthForm.emergencyPhone),
-        !travelAuthForm.includeMedicalAuth || Boolean(travelAuthForm.medicalNotes.trim()),
-      ];
-      return Math.min(95, Math.round((checks.filter(Boolean).length / checks.length) * 100));
-    }
-    const checks = [
-      Boolean(assetDistributionForm.partyAName.trim()),
-      Boolean(assetDistributionForm.partyAId.trim()),
-      Boolean(assetDistributionForm.partyBName.trim()),
-      Boolean(assetDistributionForm.partyBId.trim()),
-      Boolean(assetDistributionForm.jurisdiction.trim()),
-      Boolean(assetDistributionForm.effectiveDate.trim()),
-      assetDistributionCalc.hasValues || Boolean(assetDistributionForm.otherAssetsDescription.trim()),
-      Boolean(assetDistributionForm.adjudicationDescription.trim()),
-    ];
-    return Math.min(95, Math.round((checks.filter(Boolean).length / checks.length) * 100));
-  }, [
-    activeTemplateType,
-    assetDistributionCalc.hasValues,
-    assetDistributionForm,
-    childSupportForm,
-    isCompleted,
-    travelAuthForm,
-  ]);
+    return Math.round(((currentStep - 1) / totalSteps) * 100);
+  }, [currentStep, isCompleted, totalSteps]);
 
   const validateStep = useCallback(
     (step: number): string | null => {
@@ -309,6 +257,16 @@ export function useDocumentEditor(
             validateCurrencyValue(childSupportForm.schoolExpense) ||
             validateCurrencyValue(childSupportForm.healthInsuranceExpense);
           if (moneyErr) return moneyErr;
+          for (const extra of childSupportForm.extraExpenses) {
+            const extraMoneyErr = validateCurrencyValue(extra.amount);
+            if (extraMoneyErr) return extraMoneyErr;
+            if (extra.label.trim() && !extra.amount.trim()) {
+              return 'Indica el monto mensual para cada gasto adicional agregado.';
+            }
+            if (extra.amount.trim() && !extra.label.trim()) {
+              return 'Indica el concepto de cada gasto adicional agregado.';
+            }
+          }
           if (!childSupportCalc.hasIncomeData) {
             return 'Los ingresos combinados deben ser mayores a 0.';
           }
@@ -478,6 +436,33 @@ export function useDocumentEditor(
     setStepValidationError(null);
   }, []);
 
+  const addExtraExpense = useCallback(() => {
+    const id = `exp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setChildSupportForm((prev) => ({
+      ...prev,
+      extraExpenses: [...prev.extraExpenses, { id, label: '', amount: '' }],
+    }));
+  }, []);
+
+  const updateExtraExpense = useCallback(
+    (id: string, patch: Partial<Pick<ChildExpenseItem, 'label' | 'amount'>>) => {
+      setChildSupportForm((prev) => ({
+        ...prev,
+        extraExpenses: prev.extraExpenses.map((item) =>
+          item.id === id ? { ...item, ...patch } : item
+        ),
+      }));
+    },
+    []
+  );
+
+  const removeExtraExpense = useCallback((id: string) => {
+    setChildSupportForm((prev) => ({
+      ...prev,
+      extraExpenses: prev.extraExpenses.filter((item) => item.id !== id),
+    }));
+  }, []);
+
   const addProofAttachments = useCallback((files: FileList | null) => {
     if (!files || files.length === 0) return;
     const incoming = Array.from(files);
@@ -589,6 +574,9 @@ export function useDocumentEditor(
     maxProofAttachments: MAX_PROOF_ATTACHMENTS,
     addProofAttachments,
     removeProofAttachment,
+    addExtraExpense,
+    updateExtraExpense,
+    removeExtraExpense,
     showPreview,
     setShowPreview,
     togglePreview,

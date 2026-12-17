@@ -130,6 +130,12 @@ export interface ProofAttachment {
   uploadedAt: string;
 }
 
+export interface ChildExpenseItem {
+  id: string;
+  label: string;
+  amount: string;
+}
+
 /**
  * Formularios 100% vacíos al iniciar (cadenas vacías + placeholders orientativos).
  */
@@ -146,6 +152,7 @@ export interface ChildSupportFormData {
   minorDocumentId: string;
   schoolExpense: string;
   healthInsuranceExpense: string;
+  extraExpenses: ChildExpenseItem[];
   jurisdiction: string;
   paymentDayOfMonth: string;
   paymentMethod: string;
@@ -159,6 +166,7 @@ export interface ChildSupportCalculation {
   custodialSharePercent: number;
   obligatedSharePercent: number;
   baseObligation: number;
+  extraExpensesTotal: number;
   extraordinaryExpenses: number;
   totalMonthlyNeed: number;
   obligatedMonthlyQuota: number;
