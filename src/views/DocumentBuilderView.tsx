@@ -1884,7 +1884,12 @@ export const DocumentBuilderView: React.FC<DocumentBuilderViewProps> = ({
                   </div>
                 )}
 
-                <div className="max-h-[760px] overflow-y-auto bg-brand-surface/70 p-4 sm:p-6">
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Hoja de vista previa del documento"
+                  className="max-h-[760px] overflow-y-auto bg-brand-surface/70 p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-pine sm:p-6"
+                >
                   <div className="document-paper">
                     {editor.isCompleted && editor.isAdvancedEditorOpen ? (
                       <div

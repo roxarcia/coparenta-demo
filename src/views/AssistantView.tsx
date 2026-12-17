@@ -74,9 +74,11 @@ export const AssistantView: React.FC<AssistantViewProps> = ({ activeActor }) => 
           {/* Área fija con scroll interno para que la altura nunca salte */}
           <div
             ref={scrollContainerRef}
+            tabIndex={0}
+            role="region"
             aria-label="Conversación con el asistente"
             aria-live="polite"
-            className="h-[480px] overflow-y-auto bg-brand-soft/60 p-5 sm:p-6"
+            className="h-[480px] overflow-y-auto bg-brand-soft/60 p-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-pine sm:p-6"
           >
             {assistant.messages.length === 0 && !assistant.isReasoning ? (
               <div className="flex h-full flex-col items-center justify-center text-center">

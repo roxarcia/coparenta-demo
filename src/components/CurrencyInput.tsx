@@ -27,8 +27,9 @@ function formatWithDecimals(raw: string): string {
 }
 
 function sanitizeInput(input: string): string {
-  // Permite dígitos y punto o coma decimal (convertida a punto), máximo 2 decimales
-  const normalized = input.replace(/,/g, '.').replace(/[^\d.]/g, '');
+  // Elimina comas de miles (ej. 100,000.00 -> 100000.00), permite decimal con punto o coma y máx. 2 decimales
+  const withoutThousands = input.replace(/,(?=\d{3}(?:[.,]|$))/g, '');
+  const normalized = withoutThousands.replace(/,/g, '.').replace(/[^\d.]/g, '');
   const parts = normalized.split('.');
   if (parts.length === 1) {
     return parts[0];
@@ -57,8 +58,6 @@ export const CurrencyInput: React.FC<CurrencyInputProps> = ({
 
   const handleFocus = () => {
     setIsFocused(true);
-    const cleaned = value.replace(/,/g, '').trim();
-    setDisplayValue(cleaned);
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -67,9 +66,9 @@ export const CurrencyInput: React.FC<CurrencyInputProps> = ({
     onChange(sanitized);
   };
 
-  const handleBlur = () => {
+  const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
     setIsFocused(false);
-    const cleaned = displayValue.replace(/,/g, '').trim();
+    const cleaned = sanitizeInput(e.currentTarget.value).trim();
     if (!cleaned) {
       setDisplayValue('');
       onChange('');

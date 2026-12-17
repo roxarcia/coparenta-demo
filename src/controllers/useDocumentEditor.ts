@@ -354,18 +354,20 @@ export function useDocumentEditor(
 
   const addProofAttachments = useCallback((files: FileList | null) => {
     if (!files || files.length === 0) return;
+    // Copia síncrona antes de que e.target.value = '' vacíe el FileList vivo del DOM
+    const incoming = Array.from(files);
     setProofError(null);
 
     setChildSupportForm((prev) => {
       const existing = prev.proofAttachments || [];
-      if (existing.length + files.length > MAX_PROOF_ATTACHMENTS) {
+      if (existing.length + incoming.length > MAX_PROOF_ATTACHMENTS) {
         setProofError(
           `Puedes adjuntar un máximo de ${MAX_PROOF_ATTACHMENTS} comprobantes por cálculo.`
         );
         return prev;
       }
 
-      const added: ProofAttachment[] = Array.from(files).map((file, idx) => ({
+      const added: ProofAttachment[] = incoming.map((file, idx) => ({
         id: `proof-${Date.now()}-${idx}`,
         name: file.name,
         sizeLabel: formatFileSize(file.size),

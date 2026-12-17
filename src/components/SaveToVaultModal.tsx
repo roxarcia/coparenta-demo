@@ -50,6 +50,9 @@ export const SaveToVaultModal: React.FC<SaveToVaultModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
+    setMode('existing');
+    setNewVaultName('');
+    setNewFolderName('General');
     setError(null);
     setFileName(suggestedFileName);
     const matchingVault = vaults.find((v) => v.name === defaultVault) || vaults[0];

@@ -234,10 +234,11 @@ export function useLegalAssistant(initialMode: AssistantMode = 'consulta') {
 
   const addAttachments = useCallback((files: FileList | null) => {
     if (!files || files.length === 0) return;
+    // Copia síncrona antes de que e.target.value = '' vacíe el FileList vivo del DOM
+    const incoming = Array.from(files);
     setAttachmentError(null);
 
     setAttachments((prev) => {
-      const incoming = Array.from(files);
       if (prev.length + incoming.length > MAX_ATTACHMENTS) {
         setAttachmentError(
           `Límite máximo alcanzado: solo puedes adjuntar hasta ${MAX_ATTACHMENTS} archivos por consulta.`

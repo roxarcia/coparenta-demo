@@ -20,6 +20,7 @@ import {
 import {
   createVault,
   createVaultDocument,
+  deleteVaultDocument,
   fetchVaultDocuments,
   fetchVaults,
   renameVaultDocument,
@@ -33,6 +34,44 @@ import {
 
 export const DEMO_MASTER_KEY = 'CobraTek2026*';
 const AUTOLOCK_SECONDS = 30 * 60;
+const LS_COLLABS_KEY = 'coparenta_collaborators_v1';
+const LS_ACTIVITY_LOG_KEY = 'coparenta_activity_log_v1';
+
+function loadInitialCollaborators(): Collaborator[] {
+  try {
+    const raw = localStorage.getItem(LS_COLLABS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Collaborator[];
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {
+    // fallback
+  }
+  return INITIAL_COLLABORATORS;
+}
+
+function loadInitialActivityLog(): ActivityLogEntry[] {
+  try {
+    const raw = localStorage.getItem(LS_ACTIVITY_LOG_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as ActivityLogEntry[];
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {
+    // fallback
+  }
+  return [
+    {
+      id: 'log-init-1',
+      timestamp: new Date(Date.now() - 1800000).toISOString(),
+      actor: 'Sistema CoParenta',
+      action: 'INIT_VAULT_ENCRYPTION',
+      resource: 'CoParenta_Familia & CoParenta_Patrimonio',
+      securityContext: 'AES-256 Zero-Knowledge / TLS 1.3',
+      result: 'OK',
+    },
+  ];
+}
 
 export function useVaultStorage(activeActorName: string) {
   const [isUnlocked, setIsUnlocked] = useState(false);
@@ -48,18 +87,24 @@ export function useVaultStorage(activeActorName: string) {
   const [selectedVault, setSelectedVault] = useState<string>('CoParenta_Familia');
   const [selectedFolder, setSelectedFolder] = useState<string>('Acuerdos_y_Adendas');
 
-  const [collaborators, setCollaborators] = useState<Collaborator[]>(INITIAL_COLLABORATORS);
-  const [activityLog, setActivityLog] = useState<ActivityLogEntry[]>([
-    {
-      id: 'log-init-1',
-      timestamp: new Date(Date.now() - 1800000).toISOString(),
-      actor: 'Sistema CoParenta',
-      action: 'INIT_VAULT_ENCRYPTION',
-      resource: 'CoParenta_Familia & CoParenta_Patrimonio',
-      securityContext: 'AES-256 Zero-Knowledge / TLS 1.3',
-      result: 'OK',
-    },
-  ]);
+  const [collaborators, setCollaborators] = useState<Collaborator[]>(loadInitialCollaborators);
+  const [activityLog, setActivityLog] = useState<ActivityLogEntry[]>(loadInitialActivityLog);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LS_COLLABS_KEY, JSON.stringify(collaborators));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [collaborators]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LS_ACTIVITY_LOG_KEY, JSON.stringify(activityLog.slice(0, 200)));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [activityLog]);
 
   const appendLog = useCallback(
     (action: string, resource: string, result: ActivityLogEntry['result'] = 'OK') => {
@@ -378,6 +423,21 @@ export function useVaultStorage(activeActorName: string) {
     [appendLog]
   );
 
+  const deleteDocument = useCallback(
+    async (doc: DocumentItem): Promise<{ ok: boolean; error?: string }> => {
+      const response = await deleteVaultDocument(doc.id);
+      setDataSource(response.source);
+      setLastSecurityMeta(response.securityMeta);
+      if (response.ok) {
+        setDocuments((prev) => prev.filter((d) => d.id !== doc.id));
+        appendLog('DELETE_DOCUMENT', `${doc.vault}/${doc.folder}/${doc.file_name}`, 'OK');
+        return { ok: true };
+      }
+      return { ok: false, error: response.error || 'No se pudo eliminar el documento.' };
+    },
+    [appendLog]
+  );
+
   const inviteCollaborator = useCallback(
     (email: string, role: 'Viewer' | 'Editor'): { ok: boolean; error?: string } => {
       const cleanEmail = email.trim().toLowerCase();
@@ -474,6 +534,7 @@ export function useVaultStorage(activeActorName: string) {
     signExistingDocument,
     uploadLocalFileToVault,
     renameDocument,
+    deleteDocument,
     collaborators,
     inviteCollaborator,
     removeCollaborator,

@@ -31,6 +31,7 @@ import {
   Share2,
   ShieldAlert,
   ShieldCheck,
+  Trash2,
   Unlock,
   Upload,
 } from 'lucide-react';
@@ -68,10 +69,11 @@ export const VaultView: React.FC<VaultViewProps> = ({
   const [newVaultFolder, setNewVaultFolder] = useState('General');
   const [newVaultError, setNewVaultError] = useState<string | null>(null);
 
-  // Renombrado con validación CobraTEK
+  // Renombrado con validación CobraTEK y confirmación de borrado seguro
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
   const [renameError, setRenameError] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const [uploadStatus, setUploadStatus] = useState<string | null>(null);
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
@@ -722,6 +724,39 @@ export const VaultView: React.FC<VaultViewProps> = ({
                           <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
                           Compartir
                         </button>
+
+                        {activeActor.canManageVault &&
+                          (confirmDeleteId === doc.id ? (
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await vaultController.deleteDocument(doc);
+                                  setConfirmDeleteId(null);
+                                }}
+                                className="rounded-xl bg-rose-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-800"
+                              >
+                                Confirmar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="rounded-xl border border-brand-silver bg-brand-white px-2 py-1.5 text-xs text-neutral-700 hover:bg-neutral-100"
+                              >
+                                Cancelar
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(doc.id)}
+                              aria-label={`Eliminar ${doc.file_name}`}
+                              title="Eliminar documento"
+                              className="inline-flex items-center gap-1 rounded-xl border border-brand-silver bg-brand-white px-2 py-1.5 text-xs font-medium text-neutral-700 hover:border-rose-400 hover:text-rose-700"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          ))}
                       </div>
                     </div>
                   );
@@ -783,14 +818,16 @@ export const VaultView: React.FC<VaultViewProps> = ({
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => shareController.revokeLink(link.id)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
-                    >
-                      <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-                      Revocar / Eliminar enlace
-                    </button>
+                    {activeActor.canRevokeLinks && (
+                      <button
+                        type="button"
+                        onClick={() => shareController.revokeLink(link.id)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800"
+                      >
+                        <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                        Revocar / Eliminar enlace
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>

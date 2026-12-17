@@ -65,7 +65,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
   vaultController,
 }) => {
   const navigate = useNavigate();
-  const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false);
+  const [isCreateHovered, setIsCreateHovered] = useState(false);
+  const [isCreatePinned, setIsCreatePinned] = useState(false);
+  const isCreateMenuOpen = isCreateHovered || isCreatePinned;
   const [signingDoc, setSigningDoc] = useState<DocumentItem | null>(null);
   const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null);
   const [emailContext, setEmailContext] = useState<EmailDraftContext | null>(null);
@@ -138,7 +140,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       {/* BANNER CON DEGRADADO Y DESTELLO COBRATEK */}
       <section
         aria-labelledby="hero-title"
-        className="brand-banner-gradient px-5 pb-16 pt-8 text-center text-brand-white sm:px-8 sm:pb-20 sm:pt-10"
+        className="brand-banner-gradient overflow-x-hidden px-5 pb-16 pt-8 text-center text-brand-white sm:px-8 sm:pb-20 sm:pt-10"
       >
         <div className="mx-auto max-w-3xl">
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-white p-2.5 shadow-lg">
@@ -147,7 +149,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
           <h1
             id="hero-title"
-            className="hero-title-shadow font-title text-5xl font-extrabold tracking-tight text-brand-white sm:text-6xl"
+            className="hero-title-shadow font-title text-[2.15rem] font-extrabold leading-tight tracking-tight text-brand-white sm:text-5xl md:text-6xl"
           >
             CoParenta
           </h1>
@@ -169,10 +171,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
           aria-label="Acciones principales"
           className="grid grid-cols-1 gap-6 md:grid-cols-3"
         >
-          {/* CARD 1: CREAR DOCUMENTO (DESPLIEGA EN HOVER Y CLIC) */}
+          {/* CARD 1: CREAR DOCUMENTO (DESPLIEGA EN HOVER Y FIJA CON CLIC SIN CONFLICTO) */}
           <article
-            onMouseEnter={() => setIsCreateMenuOpen(true)}
-            onMouseLeave={() => setIsCreateMenuOpen(false)}
+            onMouseEnter={() => setIsCreateHovered(true)}
+            onMouseLeave={() => setIsCreateHovered(false)}
             className={`modular-card relative flex flex-col justify-between p-6 shadow-md ${
               isCreateMenuOpen
                 ? 'border-brand-pine ring-2 ring-brand-emerald/30'
@@ -186,7 +188,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setIsCreateMenuOpen((prev) => !prev)}
+                  onClick={() => setIsCreatePinned((prev) => !prev)}
                   aria-expanded={isCreateMenuOpen}
                   aria-controls="create-doc-submenu"
                   className="inline-flex items-center gap-1 rounded-lg border border-brand-silver bg-brand-surface px-2.5 py-1 text-xs font-semibold text-neutral-800 hover:border-brand-pine hover:text-brand-pine"
@@ -248,7 +250,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             {!isCreateMenuOpen && (
               <button
                 type="button"
-                onClick={() => setIsCreateMenuOpen(true)}
+                onClick={() => setIsCreatePinned(true)}
                 className="mt-6 inline-flex items-center justify-between rounded-xl bg-brand-pine px-4 py-2.5 text-sm font-semibold text-brand-white transition hover:bg-brand-pine-dark"
               >
                 <span>Elegir plantilla</span>

@@ -5,12 +5,12 @@
 /* [ESTILO PERSONALIZABLE] Sistema de diseño CobraTEK — Verde saturado con destello y escala web real (16px) */
 @layer base {
   :root {
-    --color-brand-pine: 46 147 93;        /* #2E935D — Verde pino más saturado (0% azul) */
-    --color-brand-pine-dark: 34 115 72;   /* #227348 — Hover y borde profundo */
-    --color-brand-emerald: 70 185 122;    /* #46B97A — Esmeralda vibrante */
+    --color-brand-pine: 31 117 71;        /* #1F7547 — Verde pino saturado WCAG 2.1 AA (5.55:1 sobre blanco, 0% azul) */
+    --color-brand-pine-dark: 22 90 54;    /* #165A36 — Hover profundo WCAG AAA */
+    --color-brand-emerald: 40 132 82;     /* #288452 — Esmeralda vibrante WCAG AA (4.65:1) */
     --color-brand-mint: 128 220 169;      /* #80DCA9 — Destello suave */
-    --color-brand-steel: 91 104 97;       /* #5B6861 — Texto secundario */
-    --color-brand-silver: 202 214 207;    /* #CAD6CF — Bordes definidos */
+    --color-brand-steel: 74 88 80;        /* #4A5850 — Texto secundario de alto contraste (7.3:1) */
+    --color-brand-silver: 196 210 202;    /* #C4D2CA — Bordes definidos */
     --color-brand-surface: 241 246 243;   /* #F1F6F3 — Fondo suave de alto contraste */
     --color-brand-soft: 247 250 248;      /* #F7FAF8 — Superficie inputs/chips */
     --color-brand-tint: 229 244 235;      /* #E5F4EB — Tinte verde limpio */
@@ -39,16 +39,16 @@
 }
 
 .brand-navbar-gradient {
-  background-color: #2E935D;
-  background-image: linear-gradient(90deg, #23794B 0%, #2E935D 55%, #37A469 100%);
+  background-color: #1F7547;
+  background-image: linear-gradient(90deg, #165A36 0%, #1F7547 55%, #288653 100%);
 }
 
 .brand-banner-gradient {
-  background-color: #2E935D;
+  background-color: #1F7547;
   background-image:
-    radial-gradient(ellipse 62% 95% at 24% 0%, rgba(167, 243, 208, 0.34) 0%, rgba(167, 243, 208, 0) 68%),
-    radial-gradient(ellipse 46% 75% at 84% 12%, rgba(128, 220, 169, 0.24) 0%, rgba(128, 220, 169, 0) 66%),
-    linear-gradient(135deg, #217347 0%, #2E935D 52%, #3EAE71 100%);
+    radial-gradient(ellipse 62% 95% at 24% 0%, rgba(167, 243, 208, 0.24) 0%, rgba(167, 243, 208, 0) 68%),
+    radial-gradient(ellipse 46% 75% at 84% 12%, rgba(128, 220, 169, 0.18) 0%, rgba(128, 220, 169, 0) 66%),
+    linear-gradient(135deg, #155834 0%, #1F7547 52%, #298B56 100%);
 }
 
 .modular-card {

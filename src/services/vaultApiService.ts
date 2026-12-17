@@ -212,13 +212,44 @@ export async function createVault(params: {
 
   if (isSupabaseConfigured && supabase) {
     try {
+      const { data: existing } = await supabase
+        .from('coparenta_vaults')
+        .select('id')
+        .ilike('name', cleanName)
+        .maybeSingle();
+
+      if (existing) {
+        return {
+          ok: false,
+          data: null,
+          error: 'Ya existe una bóveda registrada con ese nombre.',
+          source: 'supabase',
+          securityMeta,
+        };
+      }
+
       const { data, error } = await supabase
         .from('coparenta_vaults')
         .insert([payload])
         .select('*')
         .single();
 
-      if (error) throw error;
+      if (error) {
+        const pgErr = error as { code?: string; message?: string };
+        if (
+          pgErr.code === '23505' ||
+          /duplicate|unique/i.test(pgErr.message || '')
+        ) {
+          return {
+            ok: false,
+            data: null,
+            error: 'Ya existe una bóveda registrada con ese nombre.',
+            source: 'supabase',
+            securityMeta,
+          };
+        }
+        throw error;
+      }
       return {
         ok: true,
         data: data as VaultItem,
@@ -226,8 +257,11 @@ export async function createVault(params: {
         securityMeta,
       };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
-      if (msg.toLowerCase().includes('duplicate') || msg.toLowerCase().includes('unique')) {
+      const pgErr = err as { code?: string; message?: string };
+      if (
+        pgErr?.code === '23505' ||
+        /duplicate|unique/i.test(pgErr?.message || '')
+      ) {
         return {
           ok: false,
           data: null,
@@ -416,6 +450,43 @@ export async function renameVaultDocument(
 }
 
 /**
+ * Elimina un documento de la bóveda (operación CRUD Delete).
+ */
+export async function deleteVaultDocument(id: string): Promise<VaultApiResponse<boolean>> {
+  const securityMeta = buildSecurityMeta();
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { error } = await supabase
+        .from('coparenta_documents')
+        .delete()
+        .eq('id', id);
+
+      if (error) throw error;
+      return {
+        ok: true,
+        data: true,
+        source: 'supabase',
+        securityMeta,
+      };
+    } catch (err) {
+      console.warn('[CoParenta Vault API] Error eliminando en Supabase, usando localStorage:', err);
+    }
+  }
+
+  const docs = readLocalDocs();
+  const next = docs.filter((d) => d.id !== id);
+  writeLocalDocs(next);
+  return {
+    ok: next.length < docs.length,
+    data: next.length < docs.length,
+    error: next.length < docs.length ? undefined : 'Documento no encontrado.',
+    source: 'localStorage',
+    securityMeta,
+  };
+}
+
+/**
  * Obtiene los enlaces compartidos (filtrados opcionalmente por documento o bóveda).
  */
 export async function fetchSharedLinks(filter?: {
@@ -500,30 +571,17 @@ export async function createSharedLink(params: {
 
   if (isSupabaseConfigured && supabase) {
     try {
+      // Inserta el esquema estable y preserva el nivel de permiso vía prefijo de token (cp-e- / cp-v-)
       const { data, error } = await supabase
         .from('coparenta_shared_links')
-        .insert([payloadWithPermission])
+        .insert([basePayload])
         .select('*')
         .single();
 
-      if (error) {
-        const { data: fallbackData, error: fallbackError } = await supabase
-          .from('coparenta_shared_links')
-          .insert([basePayload])
-          .select('*')
-          .single();
-
-        if (fallbackError) throw fallbackError;
-        return {
-          ok: true,
-          data: normalizeSharedLink({ ...(fallbackData as SharedLink), permission }),
-          source: 'supabase',
-          securityMeta,
-        };
-      }
+      if (error) throw error;
       return {
         ok: true,
-        data: normalizeSharedLink(data as SharedLink),
+        data: normalizeSharedLink({ ...(data as SharedLink), permission }),
         source: 'supabase',
         securityMeta,
       };
